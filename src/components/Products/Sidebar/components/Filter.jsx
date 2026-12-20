@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react'
 import { XMarkIcon } from '@heroicons/react/24/outline'
-import { FilterIcon } from 'lucide-react'
+import { SlidersHorizontal } from 'lucide-react'
 import { BrandsData } from './BrandsData';
 import { ColorData } from './ColorData';
 import { useDispatch, useSelector } from 'react-redux'
@@ -47,15 +47,15 @@ export default function Filter({ApplyFilters,activeBrandsId,setActiveBrandsId,ac
 
       <button
         onClick={() => setOpen(true)}
-        className="rounded-md flex bg-background px-2.5 py-1.5 text-sm font-semibold text-foreground border hover:bg-foreground hover:text-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-background gap-2"
+        className="inline-flex items-center gap-2 rounded-full border border-gray-200 dark:border-gray-800 bg-background px-4 py-2 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/50"
       >
-        <FilterIcon className="size-5" aria-hidden="true" />
+        <SlidersHorizontal className="size-4" aria-hidden="true" />
         Filters
       </button>
-      <Dialog open={open} onClose={setOpen} className="relative z-10">
+      <Dialog open={open} onClose={setOpen} className="relative z-50">
         <DialogBackdrop
           transition
-          className="fixed inset-0 bg-background/75 transition-opacity duration-500 ease-in-out data-closed:opacity-0"
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-500 ease-in-out data-closed:opacity-0"
         />
 
         <div className="fixed inset-0 overflow-hidden hide-scrollbar">
@@ -65,25 +65,25 @@ export default function Filter({ApplyFilters,activeBrandsId,setActiveBrandsId,ac
                 transition
                 className="pointer-events-auto w-screen max-w-md transform transition duration-500 ease-in-out data-closed:translate-x-full sm:duration-700"
               >
-                <div className="flex h-full flex-col overflow-y-auto bg-background shadow-xl hide-scrollbar">
+                <div className="flex h-full flex-col overflow-y-auto bg-background text-foreground border-l border-gray-200 dark:border-gray-800 shadow-2xl hide-scrollbar">
                   <div className="flex-1 overflow-y-auto hide-scrollbar px-4 py-6 sm:px-6">
                     <div className="flex items-start justify-between">
-                      <DialogTitle className="text-lg font-medium text-foreground">Filters</DialogTitle>
+                      <DialogTitle className="text-lg font-bold text-foreground">Filters</DialogTitle>
                       <div className="ml-3 flex h-7 items-center">
                         <button
                           type="button"
                           onClick={() => setOpen(false)}
-                          className="relative -m-2 p-2 text-foreground hover:text-foreground/75"
+                          className="relative -m-2 p-2 rounded-full text-gray-400 hover:text-foreground hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                         >
                           <span className="absolute -inset-0.5" />
                           <span className="sr-only">Close panel</span>
-                          <XMarkIcon aria-hidden="true" className="size-6" />
+                          <XMarkIcon aria-hidden="true" className="size-5" />
                         </button>
                       </div>
                     </div>
 
 
-                    <div className="p-4 py-5 w-full max-w-sm space-y-4">
+                    <div className="py-5 w-full space-y-3">
 
                      {navigation.map((category) => (
   <RecursiveFilter
@@ -98,16 +98,16 @@ export default function Filter({ApplyFilters,activeBrandsId,setActiveBrandsId,ac
 
 
 
-<div className="rounded-lg border border-gray-200 bg-foreground shadow-sm">
+<div className="rounded-xl border border-gray-200 dark:border-gray-800">
   {/* CATEGORY HEADER */}
   <button
     onClick={() =>
       setActiveColor(activeColor === ColorData.id ? null : ColorData.id)
     }
-    className="w-full flex items-center justify-between px-4 py-3 text-left font-semibold text-background transition"
+    className="w-full flex items-center justify-between px-4 py-3 text-left text-sm font-semibold rounded-xl hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors cursor-pointer"
   >
     {ColorData.name}
-    <span className="text-sm">
+    <span className="text-base text-gray-500 dark:text-gray-400">
       {activeColor === ColorData.id ? "−" : "+"}
     </span>
   </button>
@@ -119,14 +119,13 @@ export default function Filter({ApplyFilters,activeBrandsId,setActiveBrandsId,ac
         <label
           key={item.name}
           className="flex items-center gap-2 cursor-pointer text-sm
-                     text-background/70 hover:text-background transition"
+                     text-gray-600 dark:text-gray-400 hover:text-foreground transition-colors"
         >
           <input
             type="checkbox"
             checked={color === item.name}
             onChange={() => setColor(item.name)}
-            className="h-4 w-4 rounded border-gray-300
-                       text-blue-600 focus:ring-blue-500"
+            className="h-4 w-4 accent-yellow-500 cursor-pointer"
           />
           {item.name}
         </label>
@@ -139,14 +138,14 @@ export default function Filter({ApplyFilters,activeBrandsId,setActiveBrandsId,ac
 
 {
   BrandsData.map((items)=>activeBrand===items.id &&
-<div className="rounded-lg border border-gray-200 bg-foreground shadow-sm" key={items.id}>
+<div className="rounded-xl border border-gray-200 dark:border-gray-800" key={items.id}>
   {/* CATEGORY HEADER */}
   <button
   onClick={()=>setActiveBrandsId(activeBrand===activeBrandsId?null:activeBrand)}
-    className="w-full flex items-center justify-between px-4 py-3 text-left font-semibold text-background transition"
+    className="w-full flex items-center justify-between px-4 py-3 text-left text-sm font-semibold rounded-xl hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors cursor-pointer"
   >
     Brands
-    <span className="text-sm">
+    <span className="text-base text-gray-500 dark:text-gray-400">
       {activeBrand ===activeBrandsId ? "−" : "+"}
     </span>
   </button>
@@ -158,14 +157,13 @@ export default function Filter({ApplyFilters,activeBrandsId,setActiveBrandsId,ac
         <label
           key={item.name}
           className="flex items-center gap-2 cursor-pointer text-sm
-                     text-background/70 hover:text-background transition"
+                     text-gray-600 dark:text-gray-400 hover:text-foreground transition-colors"
         >
           <input
             type="checkbox"
             checked={brands === item.name}
             onChange={() => setBrands(item.name)}
-            className="h-4 w-4 rounded border-gray-300
-                       text-blue-600 focus:ring-blue-500"
+            className="h-4 w-4 accent-yellow-500 cursor-pointer"
           />
           {item.name}
         </label>
@@ -182,12 +180,12 @@ export default function Filter({ApplyFilters,activeBrandsId,setActiveBrandsId,ac
                     </div>
 
                   </div>
-                  <div className='flex flex-row bg-background h-20 overflow-hidden z-10 p-4 justify-between bottom-0 sticky border-t border-foreground/10 backdrop-blur-md'>
-  <button onClick={()=>ClearAllFilter()} className='bg-foreground text-background px-6 py-2 rounded-xl border border-foreground shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 font-medium'>
-    Clear All
+                  <div className='sticky bottom-0 z-10 flex gap-3 border-t border-gray-200 dark:border-gray-800 bg-background p-4'>
+  <button onClick={()=>ClearAllFilter()} className='flex-1 rounded-full border border-gray-200 dark:border-gray-800 px-6 py-2.5 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors cursor-pointer'>
+    Clear all
   </button>
 
-  <button onClick={()=>ApplyFilters()} className='bg-background text-foreground px-6 py-2 rounded-xl border border-foreground shadow-sm hover:bg-foreground hover:text-background hover:shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 font-medium'>
+  <button onClick={()=>ApplyFilters()} className='flex-1 rounded-full bg-yellow-400 hover:bg-yellow-500 px-6 py-2.5 text-sm font-semibold text-black shadow-sm transition-colors cursor-pointer'>
     Apply
   </button>
 </div>

@@ -15,11 +15,11 @@ export const RecursiveFilter = ({
         onClick={() =>
           setActiveNode(isActive ? null : node.id)
         }
-        className="w-full flex justify-between py-2 text-left font-medium"
+        className="w-full flex justify-between rounded-lg px-2 py-2 text-left text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors cursor-pointer"
       >
         {node.name}
         {node.children?.length > 0 && (
-          <span>{isActive ? "−" : "+"}</span>
+          <span className="text-gray-500 dark:text-gray-400">{isActive ? "−" : "+"}</span>
         )}
       </button>
 
@@ -42,9 +42,10 @@ export const RecursiveFilter = ({
 
       {/* LEAF NODE (checkbox) */}
       {(!node.children || node.children.length === 0) && (
-        <label className="flex items-center gap-2 ml-3">
+        <label className="flex items-center gap-2 ml-3 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-foreground cursor-pointer transition-colors">
           <input
             type="checkbox"
+            className="h-4 w-4 accent-yellow-500 cursor-pointer"
             checked={selectedItem === node.id}
             onChange={() => setSelectedItem(node.id)}
           />

@@ -1,55 +1,57 @@
-export default function ProductCard({ product, router }) {
+import Link from "next/link";
+
+const formatPrice = (value) =>
+  `₹${(Number(value) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+// Product tile used on the products and search pages, styled like the cart item cards
+export default function ProductCard({ product }) {
+  const price = Number(product?.price) || 0;
+  const originalPrice = Number(product?.originalPrice) || 0;
   const discount =
-    product?.originalPrice && product?.price
-      ? Math.round(
-          ((product.originalPrice - product.price) / product.originalPrice) *
-            100
-        )
+    originalPrice > price && price > 0
+      ? Math.round(((originalPrice - price) / originalPrice) * 100)
       : 0;
+  const imageSrc = product?.image || product?.images?.[0] || "/placeholder-image.jpg";
 
   return (
-    <div
-      onClick={() => router.push(`/products/${product.id}`)}
-      className="group flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all cursor-pointer h-full"
+    <Link
+      href={`/products/${product?.id}`}
+      className="group flex h-full flex-col overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800 bg-background hover:shadow-md transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/50"
     >
-      <div className="relative aspect-square w-full bg-zinc-50 dark:bg-zinc-800/50 overflow-hidden flex items-center justify-center p-6">
+      <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-gray-50 dark:bg-gray-900 p-5">
         <img
-          alt={product?.name}
-          src={product?.image}
-          className="max-h-full max-w-full object-contain mix-blend-multiply dark:mix-blend-normal transition-transform duration-300 group-hover:scale-110"
+          alt={product?.name || "Product"}
+          src={imageSrc}
+          className="max-h-full max-w-full object-contain mix-blend-multiply dark:mix-blend-normal transition-transform duration-300 group-hover:scale-105"
         />
         {discount > 0 && (
-          <span className="absolute top-3 left-3 bg-rose-500 text-white text-xs font-bold px-2 py-1 rounded-md shadow-sm z-10">
+          <span className="absolute left-3 top-3 rounded-full bg-yellow-400 px-2 py-0.5 text-[11px] font-bold text-black shadow-sm">
             {discount}% OFF
           </span>
         )}
       </div>
 
-      <div className="p-4 sm:p-5 flex flex-col flex-1">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
         {/* Brand */}
-        <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5 line-clamp-1">
+        <p className="mb-1 line-clamp-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           {product?.brand || "Brand"}
-        </h3>
+        </p>
 
         {/* Name */}
-        <h2 className="text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2 leading-snug mb-3">
+        <h2 className="line-clamp-2 break-words text-sm sm:text-base font-semibold leading-snug group-hover:underline underline-offset-2">
           {product?.name}
         </h2>
 
-        <div className="flex-1"></div>
-
         {/* Price section */}
-        <div className="flex flex-wrap items-baseline gap-2 mt-auto pt-3 border-t border-zinc-100 dark:border-zinc-800/50">
-          <span className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
-            ₹{product?.price}
-          </span>
-          {product?.originalPrice && (
-            <span className="text-xs sm:text-sm font-medium text-zinc-400 dark:text-zinc-500 line-through">
-              ₹{product?.originalPrice}
+        <div className="mt-auto flex flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-3">
+          <span className="text-base sm:text-lg font-bold tabular-nums">{formatPrice(price)}</span>
+          {originalPrice > price && (
+            <span className="text-xs sm:text-sm text-gray-400 line-through tabular-nums">
+              {formatPrice(originalPrice)}
             </span>
           )}
         </div>
       </div>
-    </div>
+    </Link>
   );
 }

@@ -1,31 +1,29 @@
 "use client";
 
-import Maincarosel from "@/components/Products/productdetailsComponents/HeroSection";
-import ProductListComponent from "@/components/UniversalComponnets/ProductListComponent/ProductListComponent";
 import { getProductDetailsById } from "@/redux-store/products/action";
 
-import { Rating } from "@mui/material";
-import { SearchOff } from "@mui/icons-material";
-
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 import {
-  FaHeadset,
-  FaMapMarkedAlt,
-  FaRecycle,
-  FaRupeeSign,
-  FaStar,
-  FaStore,
-  FaTruck,
-  FaShoppingCart,
-  FaBolt,
-  FaTag,
-  FaMinus,
-  FaPlus,
-  FaShoppingBag,
-  FaTimes,
-  FaCheckCircle
-} from "react-icons/fa";
+  Headphones,
+  RotateCcw,
+  Banknote,
+  Star,
+  Store,
+  Truck,
+  ShoppingCart,
+  Zap,
+  Tag,
+  Minus,
+  Plus,
+  ShoppingBag,
+  X,
+  CheckCircle2,
+  ChevronRight,
+  SearchX,
+  Trash2
+} from "lucide-react";
 
 import { useDispatch, useSelector } from "react-redux";
 import { useParams, useRouter } from "next/navigation";
@@ -39,6 +37,15 @@ import {
 import Cookies from "js-cookie";
 import { toast } from "react-toastify";
 
+const formatPrice = (value) =>
+  `₹${(Number(value) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+// Shared styles, matching the cart and checkout pages
+const primaryButtonClass =
+  "inline-flex items-center justify-center gap-2 rounded-full bg-yellow-400 hover:bg-yellow-500 active:scale-[0.99] text-black font-semibold shadow-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
+const secondaryButtonClass =
+  "inline-flex items-center justify-center gap-2 rounded-full border border-gray-200 dark:border-gray-800 font-medium hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
+
 export default function ProductDetailsClient() {
   const params = useParams();
   const id = params.productid;
@@ -51,6 +58,7 @@ export default function ProductDetailsClient() {
   const [isBuyingNow, setIsBuyingNow] = useState(false);
   const [isUpdatingCart, setIsUpdatingCart] = useState(false);
   const [showCartModal, setShowCartModal] = useState(false);
+  const [activeImage, setActiveImage] = useState(0);
 
   const product = useSelector(
     (state) => state.ProductReducer.productdata
@@ -58,8 +66,6 @@ export default function ProductDetailsClient() {
   const cartData = useSelector(
     (state) => state?.CartReducer?.cartdata
   );
-
-  const products = [];
 
   // Fetch cart data on mount if user is authenticated
   useEffect(() => {
@@ -225,11 +231,7 @@ export default function ProductDetailsClient() {
   ========================== */
 
   if (loading) {
-    return (
-      <>
-        <ProductSkeleton />
-      </>
-    );
+    return <ProductSkeleton />;
   }
 
   /* =========================
@@ -238,471 +240,456 @@ export default function ProductDetailsClient() {
 
   if (!product || !product?.id) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center bg-gray-100 px-6">
-        <div className="bg-white border border-gray-200 shadow-sm rounded-sm p-10 max-w-lg w-full text-center">
-          <div className="flex justify-center mb-6 relative">
-            <div className="bg-gray-50 p-6 rounded-full">
-              <SearchOff className="text-gray-400 w-16 h-16" />
-            </div>
-          </div>
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">
-            Product Not Found
-          </h2>
-          <p className="text-gray-500 mb-8">
-            The item you are looking for is currently unavailable or does not exist.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <button
-              onClick={() => router.push("/")}
-              className="bg-[#2874f0] hover:bg-[#1b63d9] text-white font-semibold px-8 py-3 rounded-sm shadow-sm"
-            >
-              Continue Shopping
-            </button>
-            <button
-              onClick={() => window.location.reload()}
-              className="border border-gray-300 hover:bg-gray-50 text-gray-700 font-semibold px-8 py-3 rounded-sm"
-            >
-              Retry
-            </button>
-          </div>
+      <div className="min-h-[70vh] bg-background text-foreground flex flex-col items-center justify-center px-4 py-16 text-center">
+        <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gray-50 dark:bg-gray-800/30 ring-8 ring-gray-50/50 dark:ring-gray-800/10">
+          <SearchX className="h-12 w-12 text-gray-300 dark:text-gray-600" strokeWidth={1.5} />
+        </div>
+        <h2 className="mb-2 text-2xl sm:text-3xl font-bold tracking-tight">Product not found</h2>
+        <p className="mb-8 max-w-sm text-sm text-gray-500 dark:text-gray-400">
+          The item you are looking for is currently unavailable or does not exist.
+        </p>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <button
+            onClick={() => window.location.reload()}
+            className={`${secondaryButtonClass} px-6 py-2.5 text-sm`}
+          >
+            Retry
+          </button>
+          <Link href="/products" className={`${primaryButtonClass} px-6 py-2.5 text-sm`}>
+            Continue shopping
+          </Link>
         </div>
       </div>
     );
   }
 
+  const images = product?.images?.length ? product.images : ["/placeholder-image.jpg"];
+  const shownImage = images[Math.min(activeImage, images.length - 1)];
+  const price = Number(product?.price) || 0;
+  const originalPrice = Number(product?.originalPrice) || 0;
+  const discount = originalPrice > price && price > 0 ? Math.round(((originalPrice - price) / originalPrice) * 100) : 0;
+  const stock = Number(product?.quantity) || 0;
+  const isOutOfStock = stock <= 0;
+  const averageRating = Number(product?.averageRating) || 0;
+  const totalReviews = Number(product?.totalReviews) || 0;
+  const hasSpecs = product?.specifications && Object.keys(product.specifications).length > 0;
+  const isMaxInCart = Boolean(product?.quantity) && cartQuantity >= product.quantity;
+
   return (
-    <div className="bg-gray-100 min-h-screen pb-10">
-      <div className="max-w-7xl mx-auto pt-4 px-2 sm:px-4">
-        
+    <div className="min-h-screen bg-background text-foreground">
+
+      {/* Promo strip in the brand yellow */}
+      <div className="bg-yellow-400 text-black">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-center gap-2 text-xs sm:text-sm font-medium">
+          <Truck className="w-4 h-4 shrink-0" />
+          <span>Free delivery on every order · Easy 7-day returns</span>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+
+        {/* Breadcrumbs */}
+        <nav className="mb-5 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 min-w-0">
+          <Link href="/" className="hover:text-foreground transition-colors shrink-0">Home</Link>
+          <ChevronRight className="w-3 h-3 shrink-0" />
+          <Link href="/products" className="hover:text-foreground transition-colors shrink-0">Products</Link>
+          {product?.brand && (
+            <>
+              <ChevronRight className="w-3 h-3 shrink-0" />
+              <span className="shrink-0">{product.brand}</span>
+            </>
+          )}
+          <ChevronRight className="w-3 h-3 shrink-0" />
+          <span className="font-medium text-foreground truncate">{product?.name}</span>
+        </nav>
+
         {/* =========================
-            MAIN PRODUCT CARD
+            MAIN PRODUCT SECTION
         ========================== */}
-        <div className="bg-white rounded-sm shadow-sm flex flex-col md:flex-row">
-          
-          {/* LEFT COLUMN: Image & CTAs */}
-          <div className="w-full md:w-[40%] lg:w-[45%] p-4 flex flex-col relative border-r border-gray-100">
-            <div className="sticky top-20">
-              
-              {/* Product Carousel */}
-              <div className="border border-gray-100 rounded-sm p-2 mb-4">
-                <Maincarosel product={product?.images || []} />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+          {/* LEFT: Image Gallery */}
+          <div className="lg:col-span-6 lg:sticky lg:top-36 space-y-3">
+            <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 p-6 sm:p-10">
+              <img
+                src={shownImage}
+                alt={product?.name || "Product"}
+                className="max-h-full max-w-full object-contain mix-blend-multiply dark:mix-blend-normal"
+              />
+              {discount > 0 && (
+                <span className="absolute left-4 top-4 rounded-full bg-yellow-400 px-2.5 py-1 text-xs font-bold text-black shadow-sm">
+                  {discount}% OFF
+                </span>
+              )}
+            </div>
+
+            {images.length > 1 && (
+              <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+                {images.map((src, idx) => {
+                  const isActive = src === shownImage;
+                  return (
+                    <button
+                      key={`${src}-${idx}`}
+                      type="button"
+                      onClick={() => setActiveImage(idx)}
+                      aria-label={`Show image ${idx + 1}`}
+                      aria-pressed={isActive}
+                      className={`flex h-16 w-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-gray-50 dark:bg-gray-900 p-1.5 transition-all cursor-pointer ${
+                        isActive
+                          ? "border-yellow-400 ring-1 ring-yellow-400"
+                          : "border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700"
+                      }`}
+                    >
+                      <img src={src} alt="" className="max-h-full max-w-full object-contain mix-blend-multiply dark:mix-blend-normal" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* RIGHT: Product Info */}
+          <div className="lg:col-span-6 space-y-5">
+
+            {/* Title, Rating & Price */}
+            <div>
+              {product?.brand && (
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  {product.brand}
+                </p>
+              )}
+              <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight leading-tight break-words">
+                {product?.name}
+              </h1>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {averageRating > 0 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-green-50 dark:bg-green-950/30 px-2.5 py-1 text-xs font-bold text-green-700 dark:text-green-400">
+                    {averageRating.toFixed(1)}
+                    <Star className="h-3 w-3 fill-current" />
+                  </span>
+                ) : null}
+                <span className="text-sm text-gray-500 dark:text-gray-400">
+                  {totalReviews > 0 ? `${totalReviews} ratings & reviews` : "No ratings yet"}
+                </span>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex gap-2 w-full mt-4">
+              <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="text-3xl sm:text-4xl font-extrabold tabular-nums">{formatPrice(price)}</span>
+                {originalPrice > price && (
+                  <span className="text-base text-gray-400 line-through tabular-nums">{formatPrice(originalPrice)}</span>
+                )}
+                {discount > 0 && (
+                  <span className="text-sm font-bold text-green-600 dark:text-green-400">{discount}% off</span>
+                )}
+              </div>
+
+              <p className="mt-2 text-sm font-medium">
+                {isOutOfStock ? (
+                  <span className="text-red-600 dark:text-red-400">Currently out of stock</span>
+                ) : stock <= 5 ? (
+                  <span className="text-yellow-700 dark:text-yellow-300">Only {stock} left in stock</span>
+                ) : (
+                  <span className="text-green-600 dark:text-green-400">In stock</span>
+                )}
+              </p>
+            </div>
+
+            {/* Purchase card (same card style as the cart summary) */}
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3">
                 {isInCart ? (
-                  <div className="flex-1 py-1.5 px-2 sm:px-3 bg-[#ff9f00] text-white font-bold rounded-sm shadow-sm flex items-center justify-between gap-1 sm:gap-2">
+                  <div className="flex flex-1 items-center justify-between gap-3 rounded-full border border-gray-200 dark:border-gray-800 bg-background px-2 py-1.5 shadow-sm">
                     <button
                       onClick={() => handleUpdateQuantity('dec')}
                       disabled={isUpdatingCart}
-                      className="w-9 h-9 bg-black/15 hover:bg-black/25 active:scale-95 rounded-sm flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40"
-                      aria-label="Decrease quantity"
+                      className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-40 cursor-pointer"
+                      aria-label={cartQuantity <= 1 ? "Remove from cart" : "Decrease quantity"}
                     >
-                      <FaMinus className="text-xs" />
+                      {cartQuantity <= 1 ? <Trash2 className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
                     </button>
 
-                    <div className="flex flex-col items-center">
-                      <span className="text-[10px] uppercase tracking-wider text-white/80 font-medium leading-none">
-                        In Cart
-                      </span>
-                      <span className="text-base sm:text-lg font-bold leading-tight select-none">
-                        {isUpdatingCart ? <span className="animate-spin text-xs">⌛</span> : cartQuantity}
+                    <div className="flex flex-col items-center leading-tight" aria-live="polite">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">In cart</span>
+                      <span className="text-base font-bold tabular-nums">
+                        {isUpdatingCart ? "…" : cartQuantity}
                       </span>
                     </div>
 
                     <button
                       onClick={() => handleUpdateQuantity('inc')}
-                      disabled={isUpdatingCart || (product?.quantity && cartQuantity >= product?.quantity)}
-                      className={`w-9 h-9 rounded-sm flex items-center justify-center transition-colors ${
-                        product?.quantity && cartQuantity >= product?.quantity
-                          ? 'bg-black/5 opacity-40 cursor-not-allowed'
-                          : 'bg-black/15 hover:bg-black/25 active:scale-95 cursor-pointer'
-                      }`}
+                      disabled={isUpdatingCart || isMaxInCart}
+                      className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                       aria-label="Increase quantity"
-                      title={product?.quantity && cartQuantity >= product?.quantity ? `Maximum stock (${product.quantity}) reached` : "Increase quantity"}
+                      title={isMaxInCart ? `Maximum stock (${product.quantity}) reached` : "Increase quantity"}
                     >
-                      <FaPlus className="text-xs" />
+                      <Plus className="h-4 w-4" />
                     </button>
                   </div>
                 ) : (
                   <button
-                    disabled={!product?.quantity || product?.quantity <= 0 || isAddingToCart || isBuyingNow}
+                    disabled={isOutOfStock || isAddingToCart || isBuyingNow}
                     onClick={() => addToCart(product)}
-                    className="flex-1 py-4 bg-[#ff9f00] hover:bg-[#f39700] active:scale-[0.99] disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base rounded-sm shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className={`${primaryButtonClass} flex-1 px-6 py-3.5 text-base`}
                   >
-                    <FaShoppingCart className={`text-lg ${isAddingToCart ? "animate-pulse" : ""}`} />
-                    {isAddingToCart ? "ADDING..." : "ADD TO CART"}
+                    <ShoppingCart className={`h-5 w-5 ${isAddingToCart ? "animate-pulse" : ""}`} />
+                    {isAddingToCart ? "Adding..." : "Add to cart"}
                   </button>
                 )}
 
                 <button
-                  disabled={!product?.quantity || product?.quantity <= 0 || isAddingToCart || isBuyingNow || isUpdatingCart}
+                  disabled={isOutOfStock || isAddingToCart || isBuyingNow || isUpdatingCart}
                   onClick={BuyNow}
-                  className="flex-1 py-4 bg-[#fb641b] hover:bg-[#e85a14] active:scale-[0.99] disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base rounded-sm shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-foreground text-background hover:bg-foreground/90 active:scale-[0.99] px-6 py-3.5 text-base font-semibold shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/50"
                 >
-                  <FaBolt className={`text-lg ${isBuyingNow ? "animate-pulse" : ""}`} />
-                  {isBuyingNow ? "BUYING..." : "BUY NOW"}
+                  <Zap className={`h-5 w-5 ${isBuyingNow ? "animate-pulse" : ""}`} />
+                  {isBuyingNow ? "Buying..." : "Buy now"}
                 </button>
               </div>
 
-              {/* View Cart Notification Banner - Shown ONLY if this product is in user's cart */}
+              {/* In-cart notice */}
               {isInCart && (
-                <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-sm shadow-xs flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-1 duration-200">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-11 h-11 rounded border border-gray-200 bg-white p-1 shrink-0 flex items-center justify-center overflow-hidden">
-                      <img
-                        src={cartItem?.productImage || product?.images?.[0] || '/placeholder-image.jpg'}
-                        alt={product?.name || 'Product'}
-                        className="max-h-full max-w-full object-contain"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-blue-900 truncate flex items-center gap-1">
-                        <FaCheckCircle className="text-emerald-600 text-[11px] shrink-0" />
-                        In Your Cart
-                      </p>
-                      <p className="text-[11px] text-gray-600">
-                        <span className="font-semibold text-gray-900">{cartQuantity}</span> of this item ({totalCartCount} total in cart)
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-green-200 dark:border-green-900/50 bg-green-50 dark:bg-green-950/30 px-3 py-2.5 text-xs">
+                  <span className="flex items-center gap-1.5 font-medium text-green-700 dark:text-green-400">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    {cartQuantity} in your cart · {totalCartCount} {totalCartCount === 1 ? "item" : "items"} total
+                  </span>
+                  <span className="flex items-center gap-3">
                     <button
                       onClick={() => setShowCartModal(true)}
-                      className="px-2.5 py-1.5 text-xs text-blue-700 hover:text-blue-900 font-semibold underline underline-offset-2 cursor-pointer"
+                      className="font-semibold underline underline-offset-2 hover:text-foreground cursor-pointer"
                     >
                       Details
                     </button>
-                    <button
-                      onClick={() => router.push('/account/cart')}
-                      className="px-3.5 py-1.5 bg-[#2874f0] hover:bg-[#1b63d9] active:scale-95 text-white text-xs font-bold rounded-sm shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
-                    >
-                      <FaShoppingBag className="text-xs" />
-                      VIEW CART
-                    </button>
-                  </div>
+                    <Link href="/account/cart" className="inline-flex items-center gap-1 font-semibold hover:underline underline-offset-2">
+                      <ShoppingBag className="h-3.5 w-3.5" />
+                      View cart
+                    </Link>
+                  </span>
                 </div>
               )}
 
-            </div>
-          </div>
-
-          {/* RIGHT COLUMN: Product Details */}
-          <div className="w-full md:w-[60%] lg:w-[55%] p-4 sm:p-6 lg:p-8 text-gray-800">
-            
-            {/* Breadcrumbs / Category */}
-            <div className="text-xs text-gray-500 mb-2 flex items-center gap-1 font-medium">
-              <span>Home</span> {'>'} <span>Brand</span> {'>'} <span className="font-semibold text-gray-800">{product?.brand}</span>
-            </div>
-
-            {/* Title */}
-            <h1 className="text-lg sm:text-xl font-medium leading-snug">
-              {product?.name}
-            </h1>
-
-            {/* Ratings Summary */}
-            <div className="flex items-center gap-3 mt-2">
-              <div className="flex items-center gap-1 bg-[#388e3c] text-white px-2 py-0.5 rounded-sm text-xs font-bold shadow-sm">
-                <span>{product?.averageRating || 0}</span>
-                <FaStar className="text-[10px]" />
-              </div>
-              <span className="text-sm text-gray-500 font-medium">
-                {product?.totalReviews || 0} Ratings & Reviews
-              </span>
-              
-              <span className="ml-2 italic text-blue-600 font-bold text-xs bg-blue-50 px-2 py-0.5 rounded-full">
-                ✓ Assured
-              </span>
-            </div>
-
-            {/* Price Section */}
-            <div className="mt-4 flex items-end gap-3">
-              <h1 className="text-3xl font-semibold text-black">
-                ₹{product?.price}
-              </h1>
-              {product?.originalPrice && (
-                <span className="line-through text-gray-500 text-base font-medium mb-1">
-                  ₹{product?.originalPrice}
-                </span>
-              )}
-              {product?.discountPercentage > 0 && (
-                <span className="text-[#388e3c] text-sm font-bold mb-1">
-                  {product?.discountPercentage}% off
-                </span>
-              )}
+              {/* Delivery & services */}
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-gray-200 dark:border-gray-800 pt-4 text-sm">
+                <div className="flex items-start gap-2.5">
+                  <Truck className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <dt className="font-semibold">{product?.freeShipping === false ? "Delivery" : "Free delivery"}</dt>
+                    <dd className="text-xs text-gray-500 dark:text-gray-400">In {product?.deliveryDays || 3} days</dd>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <RotateCcw className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <dt className="font-semibold">{product?.returnDay || 7}-day returns</dt>
+                    <dd className="text-xs text-gray-500 dark:text-gray-400">Easy return policy</dd>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <Banknote className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <dt className="font-semibold">Cash on Delivery</dt>
+                    <dd className="text-xs text-gray-500 dark:text-gray-400">Or pay online with Razorpay</dd>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <Headphones className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <dt className="font-semibold">24×7 support</dt>
+                    <dd className="text-xs text-gray-500 dark:text-gray-400">We&apos;re here to help</dd>
+                  </div>
+                </div>
+              </dl>
             </div>
 
-            {/* Out of stock warning */}
-            {product?.quantity <= 0 && (
-              <div className="mt-2 text-red-600 font-medium text-sm">
-                Currently Out of Stock
-              </div>
-            )}
-
-            {/* Offers Section */}
-            <div className="mt-6">
-              <h3 className="text-sm font-semibold mb-3">Available offers</h3>
-              <ul className="space-y-2 text-sm">
+            {/* Coupons (the codes accepted at checkout) */}
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 p-4 sm:p-5">
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                <Tag className="h-4 w-4" />
+                Coupons for this order
+              </h3>
+              <ul className="mt-3 space-y-2 text-sm">
                 <li className="flex items-start gap-2">
-                  <FaTag className="text-[#388e3c] mt-1 shrink-0" size={12} />
-                  <span><strong className="font-semibold">Bank Offer:</strong> 5% Cashback on Axis Bank Card <span className="text-blue-600 cursor-pointer">T&C</span></span>
+                  <span className="shrink-0 rounded-full bg-yellow-100 dark:bg-yellow-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-yellow-800 dark:text-yellow-300">WELCOME10</span>
+                  <span className="text-gray-600 dark:text-gray-400">10% instant discount at checkout</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <FaTag className="text-[#388e3c] mt-1 shrink-0" size={12} />
-                  <span><strong className="font-semibold">Special Price:</strong> Get extra 10% off (price inclusive of cashback/coupon) <span className="text-blue-600 cursor-pointer">T&C</span></span>
+                  <span className="shrink-0 rounded-full bg-yellow-100 dark:bg-yellow-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-yellow-800 dark:text-yellow-300">QUICK50</span>
+                  <span className="text-gray-600 dark:text-gray-400">Flat ₹50 off your order</span>
                 </li>
               </ul>
             </div>
 
-            {/* Divider */}
-            <hr className="my-6 border-gray-200" />
-
-            {/* Highlights & Services */}
-            <div className="grid grid-cols-12 gap-4 text-sm">
-              
-              {/* Warranty / Services */}
-              <div className="col-span-4 text-gray-500 font-medium">Services</div>
-              <div className="col-span-8 space-y-3">
-                <div className="flex items-center gap-2">
-                  <FaRecycle className="text-blue-600 text-lg" />
-                  <span>{product?.returnDay || 7} Days Return Policy</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <FaRupeeSign className="text-blue-600 text-lg" />
-                  <span>Cash on Delivery available</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <FaHeadset className="text-blue-600 text-lg" />
-                  <span>24×7 Customer Support</span>
-                </div>
-              </div>
-
-              {/* Delivery */}
-              <div className="col-span-4 text-gray-500 font-medium mt-4">Delivery</div>
-              <div className="col-span-8 mt-4">
-                <div className="flex items-center gap-2">
-                  <FaTruck className="text-gray-600" />
-                  <span className="font-semibold border-b border-dashed border-gray-400 cursor-pointer">Delivery in {product?.deliveryDays || 3} Days</span>
-                </div>
-              </div>
-
-              {/* Color Selection */}
-              {product?.color && (
-                <>
-                  <div className="col-span-4 text-gray-500 font-medium mt-4">Color</div>
-                  <div className="col-span-8 mt-4">
-                    <div className="inline-flex items-center gap-2 border-2 border-blue-500 p-1 px-3 rounded-sm cursor-pointer bg-blue-50">
-                      <div className="w-4 h-4 rounded-full bg-gray-800 shadow-sm border border-white" style={{backgroundColor: product.color.toLowerCase()}}></div>
-                      <span className="font-medium text-sm">{product?.color}</span>
-                    </div>
-                  </div>
-                </>
-              )}
-              
-              {/* Seller */}
-              <div className="col-span-4 text-gray-500 font-medium mt-4">Seller</div>
-              <div className="col-span-8 mt-4 text-blue-600 font-medium cursor-pointer flex items-center gap-2">
-                <FaStore className="text-gray-600" />
-                Seller ID: {product?.sellerId}
-              </div>
-            </div>
-
-            {/* Divider */}
-            <hr className="my-6 border-gray-200" />
-
-            {/* Description */}
-            <div>
-              <h3 className="text-lg font-semibold mb-3">Product Description</h3>
-              <p className="text-sm leading-relaxed text-gray-700 text-justify">
-                {product?.description}
-              </p>
-            </div>
-
-            {/* Divider */}
-            <hr className="my-6 border-gray-200" />
-
-            {/* Specifications Table */}
-            {product?.specifications && Object.entries(product?.specifications).length > 0 && (
-              <div>
-                <h3 className="text-lg font-semibold mb-4">Specifications</h3>
-                <div className="border border-gray-200 rounded-sm text-sm">
-                  <div className="bg-gray-50 px-4 py-2 border-b border-gray-200 font-medium text-gray-700">
-                    General Details
-                  </div>
-                  <div className="divide-y divide-gray-100">
-                    {Object.entries(product?.specifications).map(([key, value], index) => (
-                      <div key={index} className="grid grid-cols-12 px-4 py-3">
-                        <div className="col-span-4 text-gray-500 capitalize">{key}</div>
-                        <div className="col-span-8 text-gray-800 break-words">{String(value)}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Divider */}
-            <hr className="my-6 border-gray-200" />
-
-            {/* Ratings & Reviews */}
-            <div className="mb-8">
-              <h3 className="text-lg font-semibold mb-4 flex items-center justify-between">
-                <span>Ratings & Reviews</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => router.push(`/products/reviews?productId=${id}`)}
-                    className="text-gray-700 text-xs sm:text-sm font-semibold bg-white shadow-sm border border-gray-200 px-3 py-1.5 rounded-sm hover:shadow-md transition-all"
-                  >
-                    All Reviews
-                  </button>
-                  <button
-                    onClick={() => router.push(`/products/reviews?productId=${id}&write=true`)}
-                    className="text-blue-600 text-xs sm:text-sm font-semibold bg-white shadow-sm border border-gray-200 px-3 py-1.5 rounded-sm hover:shadow-md transition-all"
-                  >
-                    Rate Product
-                  </button>
-                </div>
-              </h3>
-              
-              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-8 mt-6">
-                
-                {/* Big Score */}
-                <div className="text-center sm:w-1/3">
-                  <div className="text-4xl font-semibold flex items-center justify-center gap-1">
-                    {product?.averageRating || 0} <FaStar className="text-gray-300 text-3xl" />
-                  </div>
-                  <p className="text-gray-500 text-sm mt-2">
-                    {product?.totalReviews || 0} Ratings &<br/> {Math.floor((product?.totalReviews || 0) * 0.4)} Reviews
-                  </p>
-                </div>
-
-                {/* Progress Bars */}
-                <div className="flex-1 w-full space-y-2 border-l border-gray-200 pl-8">
-                  {[5, 4, 3, 2, 1].map((star) => (
-                    <div key={star} className="flex items-center gap-3 text-xs font-medium">
-                      <div className="flex items-center gap-1 w-6">
-                        {star} <FaStar className="text-gray-400 text-[10px]" />
-                      </div>
-                      <div className="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                        <div 
-                          className={`h-full ${star >= 4 ? 'bg-[#388e3c]' : star === 3 ? 'bg-[#ff9f00]' : 'bg-[#ff6161]'}`} 
-                          style={{ width: `${star * 15}%` }} 
+            {/* Highlights */}
+            {(product?.color || product?.sellerId) && (
+              <dl className="grid grid-cols-12 gap-y-3 text-sm">
+                {product?.color && (
+                  <>
+                    <dt className="col-span-4 text-gray-500 dark:text-gray-400">Color</dt>
+                    <dd className="col-span-8">
+                      <span className="inline-flex items-center gap-2 rounded-full border border-gray-200 dark:border-gray-800 px-3 py-1 text-xs font-semibold capitalize">
+                        <span
+                          className="h-3.5 w-3.5 rounded-full border border-gray-300 dark:border-gray-600"
+                          style={{ backgroundColor: product.color.toLowerCase() }}
                         />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
+                        {product.color}
+                      </span>
+                    </dd>
+                  </>
+                )}
+                {product?.sellerId && (
+                  <>
+                    <dt className="col-span-4 text-gray-500 dark:text-gray-400">Seller</dt>
+                    <dd className="col-span-8 flex items-center gap-1.5 font-medium">
+                      <Store className="h-4 w-4" />
+                      Seller #{product.sellerId}
+                    </dd>
+                  </>
+                )}
+              </dl>
+            )}
           </div>
         </div>
 
-        {/* RECOMMENDATIONS ROW */}
-        <div className="mt-6 space-y-4">
-          <div className="bg-white p-4 shadow-sm rounded-sm">
-            <ProductListComponent
-              SectionName={"Similar Products"}
-              products={products}
-              Link={"/products/10"}
-            />
+        {/* =========================
+            DESCRIPTION, SPECS & RATINGS
+        ========================== */}
+        <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-8 space-y-4">
+            <section className="rounded-xl border border-gray-200 dark:border-gray-800 p-4 sm:p-5">
+              <h2 className="text-lg font-bold">Product description</h2>
+              <p className="mt-3 text-sm leading-relaxed text-gray-600 dark:text-gray-300 whitespace-pre-line break-words">
+                {product?.description || "No description provided."}
+              </p>
+            </section>
+
+            {hasSpecs && (
+              <section className="rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden">
+                <h2 className="border-b border-gray-200 dark:border-gray-800 px-4 sm:px-5 py-4 text-lg font-bold">Specifications</h2>
+                <dl className="divide-y divide-gray-200 dark:divide-gray-800 text-sm">
+                  {Object.entries(product.specifications).map(([key, value]) => (
+                    <div key={key} className="grid grid-cols-12 gap-3 px-4 sm:px-5 py-3">
+                      <dt className="col-span-5 sm:col-span-4 capitalize text-gray-500 dark:text-gray-400">{key}</dt>
+                      <dd className="col-span-7 sm:col-span-8 break-words">{String(value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
           </div>
 
-          <div className="bg-white p-4 shadow-sm rounded-sm">
-            <ProductListComponent
-              SectionName={"Recently Viewed"}
-              products={products}
-              Link={"/products/10"}
-            />
-          </div>
-
-          <div className="bg-white p-4 shadow-sm rounded-sm">
-            <ProductListComponent
-              SectionName={"Best Products"}
-              products={products}
-              Link={"/products/10"}
-            />
-          </div>
+          {/* Ratings & Reviews */}
+          <aside className="lg:col-span-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 p-5 sm:p-6">
+            <h2 className="text-lg font-bold">Ratings &amp; reviews</h2>
+            <div className="mt-4 flex items-center gap-4">
+              <span className="text-4xl font-extrabold tabular-nums">{averageRating > 0 ? averageRating.toFixed(1) : "–"}</span>
+              <div>
+                <div className="flex gap-0.5" aria-label={`${averageRating.toFixed(1)} out of 5 stars`}>
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <Star
+                      key={s}
+                      className={`h-4 w-4 ${s <= Math.round(averageRating) ? "fill-yellow-400 text-yellow-500" : "text-gray-300 dark:text-gray-600"}`}
+                    />
+                  ))}
+                </div>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {totalReviews > 0 ? `Based on ${totalReviews} ratings` : "Be the first to rate this product"}
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={() => router.push(`/products/reviews?productId=${id}`)}
+                className={`${secondaryButtonClass} flex-1 bg-background px-4 py-2 text-sm`}
+              >
+                All reviews
+              </button>
+              <button
+                onClick={() => router.push(`/products/reviews?productId=${id}&write=true`)}
+                className={`${primaryButtonClass} flex-1 px-4 py-2 text-sm`}
+              >
+                Rate product
+              </button>
+            </div>
+          </aside>
         </div>
 
       </div>
 
       {/* View Cart Modal - Shown when item is added or user clicks Details, ONLY if in user's cart */}
       {showCartModal && isInCart && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-lg shadow-2xl max-w-md w-full p-6 relative border border-gray-100 animate-in zoom-in-95 duration-150">
-            {/* Close Button */}
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200"
+          onClick={() => setShowCartModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md rounded-2xl border border-gray-200 dark:border-gray-800 bg-background text-foreground p-6 shadow-2xl animate-in zoom-in-95 duration-150"
+          >
             <button
               onClick={() => setShowCartModal(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 p-1.5 rounded-full hover:bg-gray-100 transition-colors cursor-pointer"
-              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 rounded-full text-gray-400 hover:text-foreground hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+              aria-label="Close"
             >
-              <FaTimes size={16} />
+              <X className="h-5 w-5" />
             </button>
 
-            {/* Success Header */}
-            <div className="flex items-center gap-2 text-emerald-600 font-bold text-base mb-4 pb-3 border-b border-gray-100">
-              <FaCheckCircle className="text-xl shrink-0" />
-              <span>Added to Your Shopping Cart</span>
-            </div>
+            <h2 id="cart-modal-title" className="mb-4 flex items-center gap-2 text-lg font-bold">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-yellow-400 text-black">
+                <CheckCircle2 className="h-4 w-4" />
+              </span>
+              Added to your cart
+            </h2>
 
             {/* Product Snapshot */}
-            <div className="flex gap-4 items-center bg-gray-50 p-3.5 rounded-md border border-gray-100 mb-5">
-              <div className="w-16 h-16 rounded bg-white border border-gray-200 p-1.5 shrink-0 flex items-center justify-center overflow-hidden">
+            <div className="flex items-center gap-4 rounded-xl border border-gray-200 dark:border-gray-800 p-3">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-50 dark:bg-gray-900 p-1.5">
                 <img
                   src={cartItem?.productImage || product?.images?.[0] || '/placeholder-image.jpg'}
                   alt={product?.name || 'Product'}
-                  className="max-h-full max-w-full object-contain"
+                  className="max-h-full max-w-full object-contain mix-blend-multiply dark:mix-blend-normal"
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="text-sm font-semibold text-gray-900 truncate">
-                  {product?.name}
-                </h4>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Unit Price: <span className="font-bold text-gray-800">₹{product?.price}</span>
-                </p>
-                <p className="text-xs text-gray-600 font-medium mt-1">
-                  Quantity in Cart:{' '}
-                  <span className="font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                    {cartQuantity}
-                  </span>
+                <h4 className="truncate text-sm font-semibold">{product?.name}</h4>
+                <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {formatPrice(product?.price)} each · Qty {cartQuantity}
                 </p>
               </div>
             </div>
 
             {/* Cart Overview */}
-            <div className="bg-blue-50/50 rounded-md p-3.5 border border-blue-100 text-xs text-gray-700 mb-6 space-y-1.5">
+            <dl className="mt-4 space-y-2 rounded-xl bg-gray-50/60 dark:bg-gray-900/40 border border-gray-200 dark:border-gray-800 p-4 text-sm">
               <div className="flex justify-between">
-                <span className="text-gray-500">Items in Cart:</span>
-                <span className="font-bold text-gray-900">{totalCartCount} items</span>
+                <dt className="text-gray-500 dark:text-gray-400">Items in cart</dt>
+                <dd className="font-semibold">{totalCartCount}</dd>
               </div>
-              <div className="flex justify-between text-sm pt-1 border-t border-blue-100">
-                <span className="font-semibold text-gray-800">Current Item Subtotal:</span>
-                <span className="font-extrabold text-[#2874f0]">
-                  ₹{(product?.price * cartQuantity).toLocaleString('en-IN')}
-                </span>
+              <div className="flex justify-between border-t border-gray-200 dark:border-gray-800 pt-2">
+                <dt className="font-semibold">This item subtotal</dt>
+                <dd className="font-extrabold tabular-nums">{formatPrice((Number(product?.price) || 0) * cartQuantity)}</dd>
               </div>
-            </div>
+            </dl>
 
             {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="mt-6 flex flex-col sm:flex-row gap-3">
               <button
                 onClick={() => setShowCartModal(false)}
-                className="flex-1 py-3 px-4 border border-gray-300 hover:bg-gray-100 text-gray-700 text-sm font-semibold rounded-sm transition-colors cursor-pointer"
+                className={`${secondaryButtonClass} flex-1 px-4 py-2.5 text-sm`}
               >
-                Continue Shopping
+                Continue shopping
               </button>
               <button
                 onClick={() => {
                   setShowCartModal(false);
                   router.push('/account/cart');
                 }}
-                className="flex-1 py-3 px-4 bg-[#2874f0] hover:bg-[#1b63d9] text-white text-sm font-bold rounded-sm shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className={`${primaryButtonClass} flex-1 px-4 py-2.5 text-sm`}
               >
-                <FaShoppingBag />
-                VIEW CART
+                <ShoppingBag className="h-4 w-4" />
+                View cart
               </button>
             </div>
           </div>

@@ -1,35 +1,29 @@
-import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react'
-import { ChevronDownIcon, PhoneIcon, PlayCircleIcon } from '@heroicons/react/20/solid'
-import {
-  ArrowPathIcon,
-  ChartPieIcon,
-  CursorArrowRaysIcon,
-  FingerPrintIcon,
-  SquaresPlusIcon,
-} from '@heroicons/react/24/outline'
+import { ArrowUpDown } from 'lucide-react'
 
-// const solutions = [
-//   { name: 'Analytics', description: 'Get a better understanding of your traffic', href: '#', icon: ChartPieIcon },
-//   { name: 'Engagement', description: 'Speak directly to your customers', href: '#', icon: CursorArrowRaysIcon },
-//   { name: 'Security', description: "Your customers' data will be safe and secure", href: '#', icon: FingerPrintIcon },
-//   { name: 'Integrations', description: 'Connect with third-party tools', href: '#', icon: SquaresPlusIcon },
-//   { name: 'Automations', description: 'Build strategic funnels that will convert', href: '#', icon: ArrowPathIcon },
-// ]
-// const callsToAction = [
-//   { name: 'Watch demo', href: '#', icon: PlayCircleIcon },
-//   { name: 'Contact sales', href: '#', icon: PhoneIcon },
-// ]
+export const SORT_OPTIONS = [
+  { value: '', label: 'Relevance' },
+  { value: 'price_asc', label: 'Price: Low to High' },
+  { value: 'price_desc', label: 'Price: High to Low' },
+  { value: 'discount', label: 'Biggest Discount' },
+]
 
-export default function SortOption({sortOption, setSortOption}) {
+// Sort pill; the products API has no sort parameter, so the page sorts the loaded results
+export default function SortOption({ sortOption, setSortOption }) {
   return (
-    <>
-    
-<select id="role" name="role" className='rounded-md flex bg-background px-2.5 py-1.5 text-sm font-semibold text-foreground border hover:bg-foreground hover:text-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-background'>
-  <option value="">Sort</option>
-  <option value="admin">Low to High</option>
-  <option value="editor">High to Low</option>
-  <option value="viewer">Popular</option>
-</select>
-    </>
+    <div className="relative">
+      <ArrowUpDown className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
+      <select
+        aria-label="Sort products"
+        value={sortOption || ''}
+        onChange={(e) => setSortOption?.(e.target.value || null)}
+        className="rounded-full border border-gray-200 dark:border-gray-800 bg-background py-2 pl-10 pr-8 text-sm font-medium cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-yellow-500/50 focus:border-yellow-500 transition-colors"
+      >
+        {SORT_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </div>
   )
 }

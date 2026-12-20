@@ -1,54 +1,27 @@
-
 "use client"
-export default function ProductNotFoundCard() {
-    return(
-        
 
-<>
+import Link from "next/link";
+import { SearchX } from "lucide-react";
 
- <div className="min-h-[70vh] flex items-center justify-center bg-background px-6">
-       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm rounded-sm p-10 max-w-lg w-full text-center transition-all duration-300">
-        
-         {/* Modern Illustration Area */}
-         <div className="flex justify-center mb-8 relative">
-           <div className="bg-zinc-50 dark:bg-zinc-800 p-8 rounded-full relative ">
-             {/* <SearchOff className="text-zinc-300 dark:text-zinc-600 w-20 h-20" /> */}
-           </div>
-           {/* Subtle Decorative Yellow Ring */}
-           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 border-2 border-dashed border-yellow-400 rounded-full animate-[spin_10s_linear_infinite]" />
-         </div>
+// Empty state for product lists, styled like the empty cart
+export default function ProductNotFoundCard({ title = "No products found", message, actionHref = "/products", actionLabel = "Browse all products" }) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200 dark:border-gray-800 bg-background px-4 py-16 text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
+      <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gray-50 dark:bg-gray-800/30 ring-8 ring-gray-50/50 dark:ring-gray-800/10">
+        <SearchX className="h-12 w-12 text-gray-300 dark:text-gray-600" strokeWidth={1.5} />
+      </div>
 
-         {/* Text Content */}
-         <div className="space-y-3">
-           <h2 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">
-             Sorry, no results found!
-           </h2>
-           <p className="text-muted-foreground text-sm md:text-base max-w-xs mx-auto leading-relaxed">
-             Please check the spelling or try searching for something else. We couldn't find what you’re looking for.
-           </p>
-         </div>
+      <h2 className="mb-2 text-2xl font-bold tracking-tight text-foreground">{title}</h2>
+      <p className="mb-8 max-w-sm text-sm text-gray-500 dark:text-gray-400">
+        {message || "We couldn't find anything here. Try another category or check back soon."}
+      </p>
 
-         {/* Action Buttons */}
-         <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-           <button 
-             onClick={() => router.push("/")}
-             className="bg-yellow-400 hover:bg-yellow-500 text-black font-bold uppercase text-xs tracking-wider px-8 py-3.5 rounded-sm transition-all shadow-md active:scale-95"
-           >
-             Continue Shopping
-           </button>
-          
-           
-         </div>
-
-         {/* Helpful Hint */}
-         <div className="mt-10 pt-6 border-t border-zinc-100 dark:border-zinc-800">
-           <p className="text-[11px] text-zinc-400 uppercase font-semibold tracking-widest">
-             Need help? Contact our 24/7 Support
-           </p>
-         </div>
-       </div>
-     </div>
-
-</>
-    )
+      <Link
+        href={actionHref}
+        className="inline-flex items-center justify-center rounded-full bg-yellow-400 hover:bg-yellow-500 px-6 py-2.5 text-sm font-semibold text-black shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/50"
+      >
+        {actionLabel}
+      </Link>
+    </div>
+  );
 }

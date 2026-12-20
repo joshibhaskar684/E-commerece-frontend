@@ -2,10 +2,10 @@
 import { useState } from "react";
 import Filter from "./components/Filter";
 import SortOption from "./components/SortOption";
-import { Alert } from "@mui/material";
 import { toast } from "react-toastify";
 
-export default function Sidebar(){
+// Sort and filter controls for the products page; sort state is owned by the page
+export default function Sidebar({ sortOption, setSortOption }){
     const [open, setOpen] = useState(false);
 
     const [activeCategory, setActiveCategory] = useState(null);
@@ -16,7 +16,6 @@ const [brands, setBrands] = useState(null);
 const [activeColor, setActiveColor] = useState(null);
 const [activeBrand, setActiveBrand] = useState(null);
 const [activeBrandsId, setActiveBrandsId] = useState(null);
-const [sortOption, setSortOption] = useState(null);
 
 const ClearAllFilter=()=>{
     setActiveCategory(null);
@@ -46,7 +45,7 @@ toast.error("Please select a filter")
 
 
     return(
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex items-center justify-end gap-2">
 <SortOption setSortOption={setSortOption} sortOption={sortOption}/>
 <Filter open={open}
  setOpen={setOpen} 
