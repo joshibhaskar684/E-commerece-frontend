@@ -228,7 +228,9 @@ export const ClearCartRequest = (data) => async (dispatch) => {
             payload: response.data
         });
 
-        toast.success("Cart cleared");
+        if (!data?.silent) {
+            toast.success("Cart cleared");
+        }
         return { success: true, data: response.data };
     } catch (error) {
         const errorMsg = sanitizeError(error, "Failed to clear cart");

@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { getOrderRequest, cancelOrderRequest } from '@/redux-store/Order/action';
+import { getOrderStatusRank } from '@/redux-store/Order/orderUtils';
 import { AddToCartRequest } from '@/redux-store/cart/action';
 
 // Safe Price Extractor
@@ -50,203 +51,69 @@ const formatCurrency = (amount) => {
   })}`;
 };
 
-// Mock fallback orders for realistic display when backend has no orders yet
-const FALLBACK_ORDERS = [
-  {
-    id: 10842,
-    orderNumber: "ORD-948201-IN",
-    status: "DELIVERED",
-    paymentMethod: "UPI (Google Pay)",
-    paymentStatus: "PAID",
-    createdAt: "2026-11-08T10:30:00Z",
-    deliveredDate: "11 Nov 2026",
-    shippingAddress: {
-      fullName: "Bhaskar Joshi",
-      mobile: "9876543210",
-      street: "Flat 402, Royal Residency, Barakhamba Road",
-      city: "New Delhi",
-      state: "Delhi NCR",
-      pincode: "110001",
-      addressType: "HOME"
-    },
-    items: [
-      {
-        id: 101,
-        productId: "6aeeff594fc676c777667b3a",
-        productName: "Sony WH-1000XM5 Wireless Noise Cancelling Headphones",
-        productImage: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&q=80",
-        price: 26990,
-        quantity: 1,
-        lineTotal: 26990,
-        seller: "Sony Authorised Store"
-      }
-    ],
-    summary: {
-      subTotal: 26990,
-      discount: 2000,
-      deliveryFee: 0,
-      tax: 0,
-      totalAmount: 24990,
-      currency: "INR"
-    }
-  },
-  {
-    id: 10841,
-    orderNumber: "ORD-729104-IN",
-    status: "CONFIRMED",
-    paymentMethod: "Credit Card (Visa ending in 4242)",
-    paymentStatus: "PAID",
-    createdAt: "2026-11-10T14:15:00Z",
-    expectedDelivery: "14 Nov 2026",
-    shippingAddress: {
-      fullName: "Bhaskar Joshi",
-      mobile: "9876543210",
-      street: "Tower B, Tech Park, Electronic City, Sector 62",
-      city: "Noida",
-      state: "Uttar Pradesh",
-      pincode: "201301",
-      addressType: "WORK"
-    },
-    items: [
-      {
-        id: 102,
-        productId: "6aeeff594fc676c777667b3b",
-        productName: "Nike Air Max 270 Flyknit Running Shoes - Triple Black",
-        productImage: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=500&q=80",
-        price: 11995,
-        quantity: 1,
-        lineTotal: 11995,
-        seller: "Nike Retail India"
-      },
-      {
-        id: 103,
-        productId: "6aeeff594fc676c777667b3c",
-        productName: "Puma Classic Cotton Crew Neck T-Shirt - Pack of 2",
-        productImage: "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&q=80",
-        price: 1499,
-        quantity: 2,
-        lineTotal: 2998,
-        seller: "Puma Sports India"
-      }
-    ],
-    summary: {
-      subTotal: 14993,
-      discount: 1500,
-      deliveryFee: 0,
-      tax: 0,
-      totalAmount: 13493,
-      currency: "INR"
-    }
-  },
-  {
-    id: 10840,
-    orderNumber: "ORD-519280-IN",
-    status: "DELIVERED",
-    paymentMethod: "Cash on Delivery",
-    paymentStatus: "PAID",
-    createdAt: "2026-10-25T09:00:00Z",
-    deliveredDate: "29 Oct 2026",
-    shippingAddress: {
-      fullName: "Bhaskar Joshi",
-      mobile: "9876543210",
-      street: "Flat 402, Royal Residency, Barakhamba Road",
-      city: "New Delhi",
-      state: "Delhi NCR",
-      pincode: "110001",
-      addressType: "HOME"
-    },
-    items: [
-      {
-        id: 104,
-        productId: "6aeeff594fc676c777667b3d",
-        productName: "Apple Watch Series 9 GPS - 45mm Midnight Aluminum",
-        productImage: "https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=500&q=80",
-        price: 41900,
-        quantity: 1,
-        lineTotal: 41900,
-        seller: "Apple Certified Partner"
-      }
-    ],
-    summary: {
-      subTotal: 41900,
-      discount: 3000,
-      deliveryFee: 0,
-      tax: 0,
-      totalAmount: 38900,
-      currency: "INR"
-    }
-  }
+const EMPTY_ORDERS = [];
+
+// Tracking steps; a step is done once the order reaches that status in the delivery flow
+const TRACKING_STEPS = [
+  { status: 'CONFIRMED', title: 'Order Confirmed', desc: 'Order verified and sent to the seller' },
+  { status: 'PACKED', title: 'Packed', desc: 'Your items are packed and ready to ship' },
+  { status: 'SHIPPED', title: 'Shipped', desc: 'Handed over to our delivery partner' },
+  { status: 'OUT_FOR_DELIVERY', title: 'Out for Delivery', desc: 'Courier partner is on the way to your address' },
+  { status: 'DELIVERED', title: 'Delivered', desc: 'Package delivered' },
 ];
+
+const formatHistoryDate = (order, status) => {
+  const entry = (order.statusHistory || []).find((h) => h?.newStatus === status);
+  return entry?.changedAt
+    ? new Date(entry.changedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+    : null;
+};
 
 export default function OrdersPage() {
   const router = useRouter();
   const dispatch = useDispatch();
 
-  const reduxOrderData = useSelector((state) => state?.OrderReducer?.data);
+  const orders = useSelector((state) => state?.OrderReducer?.orders ?? EMPTY_ORDERS);
   const isLoading = useSelector((state) => state?.OrderReducer?.isLoading);
+  const ordersError = useSelector((state) => state?.OrderReducer?.error);
+  const cancellingOrderId = useSelector((state) => state?.OrderReducer?.cancellingOrderId);
 
   const [initialLoading, setInitialLoading] = useState(true);
-  const [localOrders, setLocalOrders] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL', 'IN_TRANSIT', 'DELIVERED', 'CANCELLED'
   const [timeFilter, setTimeFilter] = useState('ALL'); // 'ALL', '30_DAYS', '3_MONTHS', '2026'
+  const [timeFilterNow, setTimeFilterNow] = useState(0); // captured when the time filter changes
 
   // Modal States
   const [trackingModalOrder, setTrackingModalOrder] = useState(null);
   const [cancelModalOrder, setCancelModalOrder] = useState(null);
   const [cancelReason, setCancelReason] = useState('Ordered by mistake');
-  const [isCancelling, setIsCancelling] = useState(false);
   const [invoiceModalOrder, setInvoiceModalOrder] = useState(null);
   const [reviewModalItem, setReviewModalItem] = useState(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
 
+  const isCancelling = Boolean(cancelModalOrder) && cancellingOrderId === cancelModalOrder.id;
+
   // Fetch Orders on mount
   useEffect(() => {
     const usertoken = Cookies.get('usertoken');
-    if (usertoken) {
-      dispatch(getOrderRequest({ usertoken, pageno: 0, pagesize: 20 }))
-        .then((res) => {
-          if (res?.success && res?.data) {
-            const rawOrders = res.data?.content || (Array.isArray(res.data) ? res.data : []);
-            if (rawOrders.length > 0) {
-              setLocalOrders(rawOrders);
-            } else {
-              setLocalOrders(FALLBACK_ORDERS);
-            }
-          } else {
-            setLocalOrders(FALLBACK_ORDERS);
-          }
-        })
-        .catch(() => {
-          setLocalOrders(FALLBACK_ORDERS);
-        })
-        .finally(() => {
-          setInitialLoading(false);
-        });
-    } else {
-      setLocalOrders(FALLBACK_ORDERS);
-      setInitialLoading(false);
-    }
+    Promise.resolve(usertoken ? dispatch(getOrderRequest({ usertoken })) : null)
+      .finally(() => setInitialLoading(false));
   }, [dispatch]);
 
-  // Sync Redux Data
-  useEffect(() => {
-    if (reduxOrderData) {
-      const rawOrders = reduxOrderData?.content || (Array.isArray(reduxOrderData) ? reduxOrderData : []);
-      if (rawOrders.length > 0) {
-        setLocalOrders(rawOrders);
-      }
-    }
-  }, [reduxOrderData]);
+  const fetchOrders = () => {
+    const usertoken = Cookies.get('usertoken');
+    if (usertoken) dispatch(getOrderRequest({ usertoken }));
+  };
 
   // Filtered orders calculation
   const filteredOrders = useMemo(() => {
-    return localOrders.filter((order) => {
+    return orders.filter((order) => {
       // 1. Status Filter
       if (statusFilter === 'DELIVERED' && order.status !== 'DELIVERED') return false;
       if (statusFilter === 'CANCELLED' && order.status !== 'CANCELLED') return false;
-      if (statusFilter === 'IN_TRANSIT' && (order.status === 'DELIVERED' || order.status === 'CANCELLED')) return false;
+      if (statusFilter === 'IN_TRANSIT' && (order.status === 'DELIVERED' || order.status === 'CANCELLED' || order.awaitingPayment)) return false;
 
       // 2. Search Query (Matches order number, product name, or seller)
       if (searchQuery.trim()) {
@@ -262,8 +129,7 @@ export default function OrdersPage() {
       // 3. Time Filter
       if (timeFilter !== 'ALL' && order.createdAt) {
         const orderTime = new Date(order.createdAt).getTime();
-        const now = Date.now();
-        const daysDiff = (now - orderTime) / (1000 * 60 * 60 * 24);
+        const daysDiff = (timeFilterNow - orderTime) / (1000 * 60 * 60 * 24);
         if (timeFilter === '30_DAYS' && daysDiff > 30) return false;
         if (timeFilter === '3_MONTHS' && daysDiff > 90) return false;
         if (timeFilter === '2026') {
@@ -274,9 +140,9 @@ export default function OrdersPage() {
 
       return true;
     });
-  }, [localOrders, statusFilter, searchQuery, timeFilter]);
+  }, [orders, statusFilter, searchQuery, timeFilter, timeFilterNow]);
 
-  // Handle Buy Again (Add to Cart)
+  // Handle Buy Again (Add to Cart) - the cart action shows its own success/error toast
   const handleBuyAgain = async (item) => {
     const token = Cookies.get('usertoken');
     if (!token) {
@@ -284,47 +150,32 @@ export default function OrdersPage() {
       return;
     }
 
-    try {
-      const res = await dispatch(
-        AddToCartRequest({
-          productId: item.productId || item.id,
-          quantity: 1,
-          productName: item.productName || item.name,
-          productImage: item.productImage || item.image || '',
-          price: item.price,
-          usertoken: token,
-        })
-      );
-      if (res?.success) {
-        toast.success(`"${item.productName || item.name}" added to cart!`);
-      }
-    } catch (e) {
-      toast.error('Failed to add item to cart');
-    }
+    await dispatch(
+      AddToCartRequest({
+        productId: item.productId || item.id,
+        quantity: 1,
+        productName: item.productName || item.name,
+        productImage: item.productImage || item.image || '',
+        price: item.price,
+        usertoken: token,
+      })
+    );
   };
 
-  // Handle Order Cancellation
+  // Handle Order Cancellation - the reducer replaces the order with the cancelled one from the backend
   const handleConfirmCancel = async () => {
     if (!cancelModalOrder) return;
     const token = Cookies.get('usertoken');
+    if (!token) {
+      toast.error('Please login first');
+      return;
+    }
 
-    setIsCancelling(true);
-    try {
-      if (token) {
-        await dispatch(cancelOrderRequest({ orderId: cancelModalOrder.id, usertoken: token })).catch(() => {});
-      }
-
-      // Optimistic update
-      setLocalOrders((prev) =>
-        prev.map((o) => (o.id === cancelModalOrder.id ? { ...o, status: 'CANCELLED' } : o))
-      );
-
-      toast.success(`Order #${cancelModalOrder.orderNumber || cancelModalOrder.id} cancelled successfully.`);
+    const res = await dispatch(
+      cancelOrderRequest({ orderId: cancelModalOrder.id, usertoken: token, remarks: cancelReason })
+    );
+    if (res?.success) {
       setCancelModalOrder(null);
-    } catch (err) {
-      toast.error('Could not cancel order. Please contact customer support.');
-    } finally {
-      setIsCancelling(false);
     }
   };
 
@@ -338,29 +189,44 @@ export default function OrdersPage() {
   };
 
   // Helper for status badge
-  const renderStatusBadge = (status, dateInfo) => {
-    if (status === 'DELIVERED') {
+  const renderStatusBadge = (order) => {
+    if (order.status === 'DELIVERED') {
       return (
         <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full text-xs font-bold w-fit">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Delivered on {dateInfo || 'recent'}</span>
+          <span>Delivered{order.deliveredDate ? ` on ${order.deliveredDate}` : ''}</span>
         </div>
       );
     }
-    if (status === 'CANCELLED') {
+    if (order.status === 'CANCELLED') {
       return (
         <div className="flex items-center gap-2 text-red-700 bg-red-50 border border-red-200 px-3 py-1 rounded-full text-xs font-bold w-fit">
           <XCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>Cancelled as requested</span>
+          <span>Cancelled</span>
+        </div>
+      );
+    }
+    if (order.awaitingPayment) {
+      return (
+        <div className="flex items-center gap-2 text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full text-xs font-bold w-fit">
+          <Clock className="w-3.5 h-3.5 shrink-0" />
+          <span>{order.paymentStatusLabel}</span>
         </div>
       );
     }
     return (
       <div className="flex items-center gap-2 text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1 rounded-full text-xs font-bold w-fit">
         <Truck className="w-3.5 h-3.5 shrink-0" />
-        <span>Expected Delivery: {dateInfo || 'in 2-3 days'}</span>
+        <span>Expected Delivery: {order.expectedDelivery || 'in 2-3 days'}</span>
       </div>
     );
+  };
+
+  const getStatusNote = (order) => {
+    if (order.status === 'DELIVERED') return 'Your item has been delivered';
+    if (order.status === 'CANCELLED') return 'This order was cancelled';
+    if (order.awaitingPayment) return 'Payment was not completed for this order';
+    return `Order ${order.statusLabel?.toLowerCase() || 'placed'}`;
   };
 
   return (
@@ -386,7 +252,7 @@ export default function OrdersPage() {
               <Package className="w-7 h-7 text-[#2874f0]" />
               My Orders
               <span className="text-xs font-bold px-2.5 py-0.5 bg-blue-100 text-[#2874f0] rounded-full">
-                {localOrders.length} {localOrders.length === 1 ? 'Order' : 'Orders'}
+                {orders.length} {orders.length === 1 ? 'Order' : 'Orders'}
               </span>
             </h1>
           </div>
@@ -432,7 +298,10 @@ export default function OrdersPage() {
               <Calendar className="w-4 h-4 text-gray-500 hidden sm:block" />
               <select
                 value={timeFilter}
-                onChange={(e) => setTimeFilter(e.target.value)}
+                onChange={(e) => {
+                  setTimeFilter(e.target.value);
+                  setTimeFilterNow(Date.now());
+                }}
                 className="w-full md:w-auto px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-xs sm:text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
               >
                 <option value="ALL">All Time</option>
@@ -472,7 +341,7 @@ export default function OrdersPage() {
         </div>
 
         {/* ================= ORDER CARDS LIST ================= */}
-        {initialLoading || isLoading ? (
+        {initialLoading || (isLoading && orders.length === 0) ? (
           <div className="space-y-4">
             {[1, 2, 3].map((i) => (
               <div key={i} className="bg-white rounded-xl p-6 border border-gray-200 animate-pulse space-y-4">
@@ -481,6 +350,23 @@ export default function OrdersPage() {
               </div>
             ))}
           </div>
+        ) : ordersError && orders.length === 0 ? (
+
+          /* Error State */
+          <div className="bg-white rounded-2xl border border-red-200 p-10 sm:p-14 text-center shadow-xs">
+            <div className="w-20 h-20 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+              <AlertCircle className="w-10 h-10" />
+            </div>
+            <h3 className="text-xl font-bold text-gray-900 mb-1">Couldn&apos;t load your orders</h3>
+            <p className="text-gray-500 text-xs sm:text-sm max-w-sm mx-auto mb-6">{ordersError}</p>
+            <button
+              onClick={fetchOrders}
+              className="px-5 py-2.5 bg-[#2874f0] hover:bg-[#1b63d9] text-white text-xs sm:text-sm font-bold rounded-lg transition-colors cursor-pointer"
+            >
+              Try Again
+            </button>
+          </div>
+
         ) : filteredOrders.length === 0 ? (
           
           /* Empty State */
@@ -519,20 +405,17 @@ export default function OrdersPage() {
           /* Order Cards */
           <div className="space-y-5">
             {filteredOrders.map((order) => {
-              const orderId = order.orderNumber || `ORD-${order.id || 10840}`;
+              const orderId = order.orderNumber || order.id;
               const orderDate = order.createdAt
                 ? new Date(order.createdAt).toLocaleDateString('en-IN', {
                     day: 'numeric',
                     month: 'short',
                     year: 'numeric',
                   })
-                : '10 Nov 2026';
+                : '—';
 
-              const totalAmount = order.summary?.totalAmount !== undefined
-                ? order.summary.totalAmount
-                : (order.items || []).reduce((acc, it) => acc + (it.lineTotal || it.price * (it.quantity || 1)), 0);
-
-              const recipientName = order.shippingAddress?.fullName || order.shippingAddress?.name || 'Bhaskar Joshi';
+              const totalAmount = order.summary?.totalAmount ?? 0;
+              const recipientName = order.shippingAddress?.fullName || '—';
               const isDelivered = order.status === 'DELIVERED';
               const isCancelled = order.status === 'CANCELLED';
 
@@ -646,16 +529,9 @@ export default function OrdersPage() {
 
                           {/* Item Status Info */}
                           <div className="w-full md:w-56 shrink-0 md:text-left space-y-1">
-                            {renderStatusBadge(
-                              order.status,
-                              isDelivered ? order.deliveredDate : order.expectedDelivery
-                            )}
+                            {renderStatusBadge(order)}
                             <p className="text-[11px] text-gray-500 pl-1">
-                              {isDelivered
-                                ? 'Your item has been delivered'
-                                : isCancelled
-                                ? 'Refund initiated if paid online'
-                                : 'Package is on schedule'}
+                              {getStatusNote(order)}
                             </p>
                           </div>
 
@@ -663,7 +539,7 @@ export default function OrdersPage() {
                           <div className="flex flex-wrap sm:flex-nowrap md:flex-col gap-2 w-full md:w-44 shrink-0">
                             
                             {/* Track Package */}
-                            {!isCancelled && (
+                            {!isCancelled && !order.awaitingPayment && (
                               <button
                                 onClick={() => setTrackingModalOrder(order)}
                                 className="flex-1 md:flex-none py-2 px-3 bg-[#2874f0] hover:bg-[#1b63d9] text-white text-xs font-bold rounded-lg shadow-2xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
@@ -693,8 +569,8 @@ export default function OrdersPage() {
                               </button>
                             )}
 
-                            {/* Cancel Order (If in transit) */}
-                            {!isDelivered && !isCancelled && (
+                            {/* Cancel Order (only before it ships) */}
+                            {order.canCancel && (
                               <button
                                 onClick={() => setCancelModalOrder(order)}
                                 className="flex-1 md:flex-none py-1.5 px-3 text-xs font-semibold text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg border border-red-200 transition-colors cursor-pointer"
@@ -715,12 +591,12 @@ export default function OrdersPage() {
                     <div className="flex items-center gap-2">
                       <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
                       <span className="truncate max-w-md">
-                        Delivery to: <span className="font-semibold text-gray-800">{order.shippingAddress?.street || 'Connaught Place'}, {order.shippingAddress?.city || 'New Delhi'}</span>
+                        Delivery to: <span className="font-semibold text-gray-800">{[order.shippingAddress?.street, order.shippingAddress?.city].filter(Boolean).join(', ') || '—'}</span>
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2 font-medium">
-                      <span>Paid via: <span className="font-semibold text-gray-800">{order.paymentMethod || 'UPI'}</span></span>
+                      <span>{order.paymentMethodLabel} · <span className="font-semibold text-gray-800">{order.paymentStatusLabel}</span></span>
                     </div>
                   </div>
 
@@ -754,59 +630,31 @@ export default function OrdersPage() {
 
             {/* Tracking Progress Timeline */}
             <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-blue-200">
-              
-              {/* Step 1: Confirmed */}
-              <div className="relative">
-                <div className="absolute -left-6 top-0 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs">
-                  ✓
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-gray-900">Order Confirmed</h4>
-                  <p className="text-xs text-gray-500">Order verified and assigned to warehouse</p>
-                </div>
-              </div>
+              {TRACKING_STEPS.map((step, idx) => {
+                const currentRank = getOrderStatusRank(trackingModalOrder.status);
+                const stepRank = getOrderStatusRank(step.status);
+                const done = currentRank >= stepRank;
+                const isNext = !done && (idx === 0 || currentRank >= getOrderStatusRank(TRACKING_STEPS[idx - 1].status));
+                const reachedAt = formatHistoryDate(trackingModalOrder, step.status);
 
-              {/* Step 2: Shipped */}
-              <div className="relative">
-                <div className="absolute -left-6 top-0 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs">
-                  ✓
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-gray-900">Shipped with Quick Express</h4>
-                  <p className="text-xs text-gray-500">AWB Tracking Code: <span className="font-mono font-bold">QX983720194IN</span></p>
-                </div>
-              </div>
-
-              {/* Step 3: Out for Delivery */}
-              <div className="relative">
-                <div className={`absolute -left-6 top-0 w-5 h-5 rounded-full flex items-center justify-center text-xs ${
-                  trackingModalOrder.status === 'DELIVERED' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white animate-pulse'
-                }`}>
-                  {trackingModalOrder.status === 'DELIVERED' ? '✓' : '●'}
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-gray-900">Out for Delivery</h4>
-                  <p className="text-xs text-gray-500">Courier partner is on the way to delivery address</p>
-                </div>
-              </div>
-
-              {/* Step 4: Delivered */}
-              <div className="relative">
-                <div className={`absolute -left-6 top-0 w-5 h-5 rounded-full flex items-center justify-center text-xs ${
-                  trackingModalOrder.status === 'DELIVERED' ? 'bg-emerald-500 text-white' : 'bg-gray-300 text-gray-600'
-                }`}>
-                  {trackingModalOrder.status === 'DELIVERED' ? '✓' : '4'}
-                </div>
-                <div>
-                  <h4 className={`text-sm font-bold ${trackingModalOrder.status === 'DELIVERED' ? 'text-emerald-700' : 'text-gray-400'}`}>
-                    Delivered
-                  </h4>
-                  <p className="text-xs text-gray-500">
-                    {trackingModalOrder.status === 'DELIVERED' ? `Delivered on ${trackingModalOrder.deliveredDate}` : 'Scheduled arrival'}
-                  </p>
-                </div>
-              </div>
-
+                return (
+                  <div key={step.status} className="relative">
+                    <div className={`absolute -left-6 top-0 w-5 h-5 rounded-full flex items-center justify-center text-xs ${
+                      done ? 'bg-emerald-500 text-white' : isNext ? 'bg-blue-500 text-white animate-pulse' : 'bg-gray-300 text-gray-600'
+                    }`}>
+                      {done ? '✓' : isNext ? '●' : idx + 1}
+                    </div>
+                    <div>
+                      <h4 className={`text-sm font-bold ${done || isNext ? 'text-gray-900' : 'text-gray-400'}`}>
+                        {step.title}
+                      </h4>
+                      <p className="text-xs text-gray-500">
+                        {done && reachedAt ? `${step.desc} · ${reachedAt}` : done ? step.desc : step.status === 'DELIVERED' ? `Expected by ${trackingModalOrder.expectedDelivery || 'soon'}` : 'Pending'}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end">
@@ -838,7 +686,7 @@ export default function OrdersPage() {
             </div>
 
             <p className="text-xs text-gray-600 mb-4">
-              Are you sure you want to cancel order <span className="font-bold text-gray-900">#{cancelModalOrder.orderNumber || cancelModalOrder.id}</span>? Any online payment will be refunded to your original payment source within 2-4 business days.
+              Are you sure you want to cancel order <span className="font-bold text-gray-900">#{cancelModalOrder.orderNumber || cancelModalOrder.id}</span>?{cancelModalOrder.isPaid ? ' This order was paid online; our team will process the refund to your original payment method.' : ''}
             </p>
 
             <div className="space-y-3 mb-6">
@@ -901,7 +749,7 @@ export default function OrdersPage() {
                   #{invoiceModalOrder.orderNumber || invoiceModalOrder.id}
                 </span>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Date: {invoiceModalOrder.createdAt ? new Date(invoiceModalOrder.createdAt).toLocaleDateString('en-IN') : '10 Nov 2026'}
+                  Date: {invoiceModalOrder.createdAt ? new Date(invoiceModalOrder.createdAt).toLocaleDateString('en-IN') : '—'}
                 </p>
               </div>
             </div>
@@ -910,16 +758,18 @@ export default function OrdersPage() {
             <div className="grid grid-cols-2 gap-4 py-4 border-b border-gray-100 text-xs">
               <div>
                 <span className="font-bold text-gray-800 uppercase block mb-1">Delivered To:</span>
-                <p className="text-gray-700 font-semibold">{invoiceModalOrder.shippingAddress?.fullName || 'Bhaskar Joshi'}</p>
-                <p className="text-gray-500">{invoiceModalOrder.shippingAddress?.street || 'Barakhamba Road'}</p>
-                <p className="text-gray-500">{invoiceModalOrder.shippingAddress?.city || 'New Delhi'}, {invoiceModalOrder.shippingAddress?.pincode || '110001'}</p>
-                <p className="text-gray-500">Phone: {invoiceModalOrder.shippingAddress?.mobile || '9876543210'}</p>
+                <p className="text-gray-700 font-semibold">{invoiceModalOrder.shippingAddress?.fullName}</p>
+                <p className="text-gray-500">{invoiceModalOrder.shippingAddress?.street}</p>
+                <p className="text-gray-500">{invoiceModalOrder.shippingAddress?.city}, {invoiceModalOrder.shippingAddress?.state} - {invoiceModalOrder.shippingAddress?.pincode}</p>
+                <p className="text-gray-500">Phone: {invoiceModalOrder.shippingAddress?.mobile}</p>
               </div>
 
               <div className="text-right">
                 <span className="font-bold text-gray-800 uppercase block mb-1">Payment Method:</span>
-                <p className="text-gray-700 font-semibold">{invoiceModalOrder.paymentMethod || 'UPI'}</p>
-                <p className="text-emerald-600 font-bold uppercase mt-1">Status: Paid</p>
+                <p className="text-gray-700 font-semibold">{invoiceModalOrder.paymentMethodLabel}</p>
+                <p className={`font-bold uppercase mt-1 ${invoiceModalOrder.isPaid ? 'text-emerald-600' : 'text-amber-600'}`}>
+                  Status: {invoiceModalOrder.paymentStatusLabel}
+                </p>
               </div>
             </div>
 
@@ -947,15 +797,33 @@ export default function OrdersPage() {
               </table>
             </div>
 
-            {/* Invoice Total */}
-            <div className="pt-4 border-t border-gray-200 flex justify-between items-center text-sm font-bold">
+            {/* Invoice Totals */}
+            <div className="pt-3 border-t border-gray-100 space-y-1.5 text-xs text-gray-600">
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span>{formatCurrency(invoiceModalOrder.summary?.subTotal)}</span>
+              </div>
+              {invoiceModalOrder.summary?.discount > 0 && (
+                <div className="flex justify-between text-emerald-600">
+                  <span>Discount</span>
+                  <span>-{formatCurrency(invoiceModalOrder.summary.discount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span>Shipping</span>
+                <span>{invoiceModalOrder.summary?.deliveryFee > 0 ? formatCurrency(invoiceModalOrder.summary.deliveryFee) : 'FREE'}</span>
+              </div>
+              {invoiceModalOrder.summary?.tax > 0 && (
+                <div className="flex justify-between">
+                  <span>Tax (GST)</span>
+                  <span>{formatCurrency(invoiceModalOrder.summary.tax)}</span>
+                </div>
+              )}
+            </div>
+            <div className="mt-3 pt-4 border-t border-gray-200 flex justify-between items-center text-sm font-bold">
               <span>Grand Total</span>
               <span className="text-lg text-[#2874f0]">
-                {formatCurrency(
-                  invoiceModalOrder.summary?.totalAmount !== undefined
-                    ? invoiceModalOrder.summary.totalAmount
-                    : (invoiceModalOrder.items || []).reduce((acc, it) => acc + (it.lineTotal || it.price * (it.quantity || 1)), 0)
-                )}
+                {formatCurrency(invoiceModalOrder.summary?.totalAmount)}
               </span>
             </div>
 

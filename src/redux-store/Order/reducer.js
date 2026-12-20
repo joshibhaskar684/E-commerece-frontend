@@ -1,39 +1,62 @@
-import { CREATE_ORDER_FAILURE, CREATE_ORDER_REQUEST, CREATE_ORDER_SUCCESS, GET_ORDER_DETAILS_FAILURE, GET_ORDER_DETAILS_REQUEST, GET_ORDER_DETAILS_SUCCESS, GET_ORDER_FAILURE, GET_ORDER_REQUEST, GET_ORDER_SUCCESS } from "./actiontype";
-
+import {
+  CANCEL_ORDER_FAILURE,
+  CANCEL_ORDER_REQUEST,
+  CANCEL_ORDER_SUCCESS,
+  GET_ORDER_DETAILS_FAILURE,
+  GET_ORDER_DETAILS_REQUEST,
+  GET_ORDER_DETAILS_SUCCESS,
+  GET_ORDER_FAILURE,
+  GET_ORDER_REQUEST,
+  GET_ORDER_SUCCESS
+} from "./actiontype";
 
 const initialState = {
-  data:[],
-    isLoading: false,
-    user: null,
-    error: null,
-    token: null
-}
+  orders: [],
+  orderDetails: null,
+  isLoading: false,
+  isDetailsLoading: false,
+  cancellingOrderId: null,
+  error: null,
+  detailsError: null
+};
 
 export const OrderReducer = (state = initialState, action) => {
-    switch (action.type) {
+  switch (action.type) {
+    case GET_ORDER_REQUEST:
+      return { ...state, isLoading: true, error: null };
 
-      case GET_ORDER_DETAILS_REQUEST:
-        case GET_ORDER_REQUEST:
-          case CREATE_ORDER_REQUEST:
-        return { ...state, isLoading: true };
+    case GET_ORDER_SUCCESS:
+      return { ...state, isLoading: false, orders: action.payload };
 
+    case GET_ORDER_FAILURE:
+      return { ...state, isLoading: false, error: action.payload };
 
-        case GET_ORDER_DETAILS_SUCCESS:
-          case GET_ORDER_SUCCESS:
-            case CREATE_ORDER_SUCCESS:
-        return { ...state, isLoading: false, data: action.payload };
+    case GET_ORDER_DETAILS_REQUEST:
+      return { ...state, isDetailsLoading: true, detailsError: null };
 
+    case GET_ORDER_DETAILS_SUCCESS:
+      return { ...state, isDetailsLoading: false, orderDetails: action.payload };
 
-        
-        case GET_ORDER_FAILURE:
-          case CREATE_ORDER_FAILURE:
-            case GET_ORDER_DETAILS_FAILURE:
-        return { ...state, isLoading: false, error: action.payload };
+    case GET_ORDER_DETAILS_FAILURE:
+      return { ...state, isDetailsLoading: false, orderDetails: null, detailsError: action.payload };
 
-      default:
-        return state;
+    case CANCEL_ORDER_REQUEST:
+      return { ...state, cancellingOrderId: action.payload };
+
+    case CANCEL_ORDER_SUCCESS: {
+      const cancelled = action.payload;
+      return {
+        ...state,
+        cancellingOrderId: null,
+        orders: state.orders.map((o) => (o.id === cancelled?.id ? cancelled : o)),
+        orderDetails: state.orderDetails?.id === cancelled?.id ? cancelled : state.orderDetails
+      };
     }
-}
 
+    case CANCEL_ORDER_FAILURE:
+      return { ...state, cancellingOrderId: null };
 
-
+    default:
+      return state;
+  }
+};

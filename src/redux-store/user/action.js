@@ -106,9 +106,11 @@ import axios from "axios";
 });
         const data=res.data;
         dispatch({type:GET_USER_SUCCESS,payload:data});
+        return {success:true,data};
     }
     catch(err){
         dispatch({type:GET_USER_FAILURE,payload:err.message});
+        return {success:false,error:err.message};
     }
  }
 

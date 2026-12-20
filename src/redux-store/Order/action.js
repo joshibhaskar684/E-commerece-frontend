@@ -1,17 +1,18 @@
 import { toast } from "react-toastify";
-import { 
-  CREATE_ORDER_FAILURE, 
-  CREATE_ORDER_REQUEST, 
-  CREATE_ORDER_SUCCESS, 
-  GET_ORDER_DETAILS_FAILURE, 
-  GET_ORDER_DETAILS_REQUEST, 
-  GET_ORDER_DETAILS_SUCCESS, 
-  GET_ORDER_FAILURE, 
-  GET_ORDER_REQUEST, 
-  GET_ORDER_SUCCESS 
+import {
+  CANCEL_ORDER_FAILURE,
+  CANCEL_ORDER_REQUEST,
+  CANCEL_ORDER_SUCCESS,
+  GET_ORDER_DETAILS_FAILURE,
+  GET_ORDER_DETAILS_REQUEST,
+  GET_ORDER_DETAILS_SUCCESS,
+  GET_ORDER_FAILURE,
+  GET_ORDER_REQUEST,
+  GET_ORDER_SUCCESS
 } from "./actiontype";
 import axios from "axios";
 import Cookies from "js-cookie";
+import { getApiErrorMessage, normalizeOrder } from "./orderUtils";
 
 const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
 
@@ -21,20 +22,19 @@ const getAuthHeaders = (token) => {
   return authToken ? { Authorization: `Bearer ${authToken}` } : {};
 };
 
+// Orders of the logged-in user, newest first
 export const getOrderRequest = (data = {}) => async (dispatch) => {
   dispatch({ type: GET_ORDER_REQUEST });
   try {
-    const pageno = data?.pageno ?? 0;
-    const pagesize = data?.pagesize ?? 20;
-    const response = await axios.get(`${backendUrl}/orders`, {
-      headers: getAuthHeaders(data?.usertoken),
-      params: { pageno, pagesize }
+    const response = await axios.get(`${backendUrl}/order/user`, {
+      headers: getAuthHeaders(data?.usertoken)
     });
-    
-    dispatch({ type: GET_ORDER_SUCCESS, payload: response.data });
-    return { success: true, data: response.data };
+
+    const orders = (Array.isArray(response.data) ? response.data : []).map(normalizeOrder);
+    dispatch({ type: GET_ORDER_SUCCESS, payload: orders });
+    return { success: true, data: orders };
   } catch (error) {
-    const errorMsg = error?.response?.data?.message || error?.message || "Failed to fetch orders";
+    const errorMsg = getApiErrorMessage(error, "Failed to fetch orders");
     dispatch({ type: GET_ORDER_FAILURE, payload: errorMsg });
     return { success: false, error: errorMsg };
   }
@@ -44,31 +44,43 @@ export const getOrderDetailsByOrderId = (data) => async (dispatch) => {
   dispatch({ type: GET_ORDER_DETAILS_REQUEST });
   const orderId = typeof data === 'object' ? (data?.orderId || data?.id) : data;
   try {
-    const response = await axios.get(`${backendUrl}/orders/${orderId}`, {
+    const response = await axios.get(`${backendUrl}/order/${orderId}`, {
       headers: getAuthHeaders(data?.usertoken)
     });
-    
-    dispatch({ type: GET_ORDER_DETAILS_SUCCESS, payload: response.data });
-    return { success: true, data: response.data };
+
+    const order = normalizeOrder(response.data);
+    dispatch({ type: GET_ORDER_DETAILS_SUCCESS, payload: order });
+    return { success: true, data: order };
   } catch (error) {
-    const errorMsg = error?.response?.data?.message || error?.message || "Failed to fetch order details";
+    const errorMsg = getApiErrorMessage(error, "Failed to fetch order details");
     dispatch({ type: GET_ORDER_DETAILS_FAILURE, payload: errorMsg });
     return { success: false, error: errorMsg };
   }
 };
 
+// Pass silent: true to skip toasts (used when checkout replaces an unpaid order)
 export const cancelOrderRequest = (data) => async (dispatch) => {
   const orderId = typeof data === 'object' ? (data?.orderId || data?.id) : data;
+  const silent = Boolean(data?.silent);
+  dispatch({ type: CANCEL_ORDER_REQUEST, payload: orderId });
   try {
-    const response = await axios.post(`${backendUrl}/orders/${orderId}/cancel`, {}, {
-      headers: getAuthHeaders(data?.usertoken)
+    const response = await axios.post(`${backendUrl}/order/${orderId}/cancel`, null, {
+      headers: getAuthHeaders(data?.usertoken),
+      params: data?.remarks ? { remarks: data.remarks } : undefined
     });
-    toast.success("Order cancelled successfully");
-    dispatch(getOrderRequest({ usertoken: data?.usertoken }));
-    return { success: true, data: response.data };
+
+    const order = normalizeOrder(response.data);
+    dispatch({ type: CANCEL_ORDER_SUCCESS, payload: order });
+    if (!silent) {
+      toast.success(`Order #${order?.orderNumber || orderId} cancelled successfully`);
+    }
+    return { success: true, data: order };
   } catch (error) {
-    const errorMsg = error?.response?.data?.message || error?.message || "Failed to cancel order";
-    toast.error(errorMsg);
+    const errorMsg = getApiErrorMessage(error, "Failed to cancel order");
+    dispatch({ type: CANCEL_ORDER_FAILURE, payload: errorMsg });
+    if (!silent) {
+      toast.error(errorMsg);
+    }
     return { success: false, error: errorMsg };
   }
 };
