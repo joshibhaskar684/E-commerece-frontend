@@ -165,7 +165,7 @@ export default function CartPage() {
   const discount = summary?.discount || 0;
   const deliveryFee = summary?.deliveryFee || 0;
   const tax = summary?.tax !== undefined ? summary.tax : 0;
-  const totalAdmount = summary?.totalAmount !== undefined 
+  const totalAmount = summary?.totalAmount !== undefined 
     ? summary.totalAmount 
     : subTotal - discount + deliveryFee + tax;
 
