@@ -6,6 +6,7 @@ import { ProductReducer } from "./products/reducer";
 import UserReducer from "./user/reducer";
 import CheckOutReducer from "./checkout/reducer";
 import { AddressReducer } from "./address/reducer";
+import { WishlistReducer } from "./wishList/reducer";
 
 const rootReducer = combineReducers({
   UserReducer: UserReducer,
@@ -15,6 +16,7 @@ const rootReducer = combineReducers({
   OrderReducer: OrderReducer,
   CheckOutReducer: CheckOutReducer,
   AddressReducer: AddressReducer,
+  WishlistReducer: WishlistReducer,
 });
 
 export const store = configureStore({

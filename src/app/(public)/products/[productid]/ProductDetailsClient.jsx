@@ -22,7 +22,8 @@ import {
   CheckCircle2,
   ChevronRight,
   SearchX,
-  Trash2
+  Trash2,
+  Heart
 } from "lucide-react";
 
 import { useDispatch, useSelector } from "react-redux";
@@ -34,6 +35,7 @@ import {
   RemoveCartItemRequest, 
   GetCartRequest 
 } from "@/redux-store/cart/action";
+import { GetWishlist, AddToWishlist, RemoveFromWishlist } from "@/redux-store/wishList/action";
 import Cookies from "js-cookie";
 import { toast } from "react-toastify";
 
@@ -66,18 +68,30 @@ export default function ProductDetailsClient() {
   const cartData = useSelector(
     (state) => state?.CartReducer?.cartdata
   );
+  const wishlistItems = useSelector((state) => state?.WishlistReducer?.items);
 
-  // Fetch cart data on mount if user is authenticated
+  // Fetch cart and wishlist on mount if user is authenticated
   useEffect(() => {
     const token = Cookies.get("usertoken");
     if (token) {
       dispatch(GetCartRequest({ usertoken: token }));
+      dispatch(GetWishlist({ usertoken: token }));
     }
   }, [dispatch]);
 
   // Extract cart status for current product
   const cartItems = cartData?.items || (Array.isArray(cartData) ? cartData : []);
   const currentProductId = product?.id || product?._id || id;
+  const isWishlisted = (wishlistItems || []).some((item) => item.productId === String(currentProductId));
+
+  const toggleWishlist = () => {
+    const token = Cookies.get("usertoken");
+    if (isWishlisted) {
+      dispatch(RemoveFromWishlist({ usertoken: token, productId: currentProductId }));
+    } else {
+      dispatch(AddToWishlist({ usertoken: token, product }));
+    }
+  };
   const cartItem = cartItems.find((item) => {
     const pId = item?.productId || item?.id || item?._id;
     return pId && currentProductId && String(pId) === String(currentProductId);
@@ -358,9 +372,25 @@ export default function ProductDetailsClient() {
                   {product.brand}
                 </p>
               )}
-              <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight leading-tight break-words">
-                {product?.name}
-              </h1>
+              <div className="mt-1 flex items-start justify-between gap-3">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight break-words min-w-0">
+                  {product?.name}
+                </h1>
+                <button
+                  type="button"
+                  onClick={toggleWishlist}
+                  aria-pressed={isWishlisted}
+                  aria-label={isWishlisted ? "Remove from wishlist" : "Save to wishlist"}
+                  title={isWishlisted ? "Remove from wishlist" : "Save to wishlist"}
+                  className={`shrink-0 flex h-10 w-10 items-center justify-center rounded-full border transition-colors cursor-pointer ${
+                    isWishlisted
+                      ? "border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 text-red-500"
+                      : "border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-400 hover:text-red-500 hover:bg-gray-50 dark:hover:bg-gray-900"
+                  }`}
+                >
+                  <Heart className={`h-5 w-5 ${isWishlisted ? "fill-current" : ""}`} />
+                </button>
+              </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {averageRating > 0 ? (
