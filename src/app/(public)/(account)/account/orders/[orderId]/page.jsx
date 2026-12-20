@@ -19,7 +19,8 @@ import {
   XCircle,
   HelpCircle,
   AlertCircle,
-  Printer
+  Printer,
+  Check
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { getOrderDetailsByOrderId, cancelOrderRequest } from '@/redux-store/Order/action';
@@ -33,6 +34,13 @@ const formatCurrency = (amount) => {
     maximumFractionDigits: 2,
   })}`;
 };
+
+// Shared styles, matching the cart and checkout pages
+const primaryButtonClass =
+  'inline-flex items-center justify-center gap-1.5 rounded-full bg-yellow-400 hover:bg-yellow-500 active:scale-[0.99] text-black font-semibold shadow-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+const secondaryButtonClass =
+  'inline-flex items-center justify-center gap-1.5 rounded-full border border-gray-200 dark:border-gray-800 font-medium hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+const statusBadgeClass = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold w-fit';
 
 export default function OrderDetailsPage() {
   const params = useParams();
@@ -97,16 +105,17 @@ export default function OrderDetailsPage() {
     toast.success('Thank you for rating this product!');
   };
 
+  // Loading skeleton (same placeholder style as the cart)
   if (!requested || (isDetailsLoading && !order)) {
     return (
-      <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-5xl mx-auto space-y-6 animate-pulse">
-          <div className="h-6 bg-gray-200 rounded w-48"></div>
-          <div className="h-28 bg-gray-200 rounded-2xl"></div>
-          <div className="h-24 bg-gray-200 rounded-2xl"></div>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 h-64 bg-gray-200 rounded-2xl"></div>
-            <div className="h-64 bg-gray-200 rounded-2xl"></div>
+      <div className="min-h-screen bg-background text-foreground">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10 animate-pulse">
+          <div className="h-4 w-40 rounded-md bg-foreground/10 mb-3"></div>
+          <div className="h-9 w-72 max-w-full rounded-lg bg-foreground/10 mb-8"></div>
+          <div className="h-28 rounded-xl bg-foreground/10 mb-6"></div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div className="lg:col-span-8 h-64 rounded-xl bg-foreground/10"></div>
+            <div className="lg:col-span-4 h-64 rounded-2xl bg-foreground/10"></div>
           </div>
         </div>
       </div>
@@ -115,29 +124,21 @@ export default function OrderDetailsPage() {
 
   if (!order) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4">
-        <div className="max-w-md w-full bg-white rounded-2xl shadow-sm border border-gray-200 p-8 text-center">
-          <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
-            <AlertCircle className="w-8 h-8" />
-          </div>
-          <h2 className="text-xl font-bold text-gray-900 mb-1">Order not available</h2>
-          <p className="text-gray-500 text-sm mb-6">
-            {detailsError || 'We could not find this order.'}
-          </p>
-          <div className="flex gap-3">
-            <button
-              onClick={fetchDetails}
-              className="flex-1 py-2.5 px-4 border border-gray-300 hover:bg-gray-100 text-gray-700 text-sm font-bold rounded-lg cursor-pointer"
-            >
-              Try Again
-            </button>
-            <Link
-              href="/account/orders"
-              className="flex-1 py-2.5 px-4 bg-[#2874f0] hover:bg-[#1b63d9] text-white text-sm font-bold rounded-lg"
-            >
-              My Orders
-            </Link>
-          </div>
+      <div className="min-h-[60vh] bg-background text-foreground flex flex-col items-center justify-center px-4 py-16 text-center">
+        <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-red-50 dark:bg-red-950/30 ring-8 ring-red-50/50 dark:ring-red-950/10">
+          <AlertCircle className="h-12 w-12 text-red-500" strokeWidth={1.5} />
+        </div>
+        <h2 className="text-2xl font-bold tracking-tight mb-2">Order not available</h2>
+        <p className="mb-8 max-w-sm text-sm text-gray-500 dark:text-gray-400">
+          {detailsError || 'We could not find this order.'}
+        </p>
+        <div className="flex gap-3">
+          <button onClick={fetchDetails} className={`${secondaryButtonClass} px-6 py-2.5 text-sm`}>
+            Try again
+          </button>
+          <Link href="/account/orders" className={`${primaryButtonClass} px-6 py-2.5 text-sm`}>
+            My orders
+          </Link>
         </div>
       </div>
     );
@@ -147,6 +148,8 @@ export default function OrderDetailsPage() {
   const isCancelled = order.status === 'CANCELLED';
   const currentRank = getOrderStatusRank(order.status);
   const isCancelling = cancellingOrderId === order.id;
+  const totalItemCount = (order.items || []).reduce((acc, item) => acc + (item.quantity || 1), 0);
+  const cancelEntry = (order.statusHistory || []).find((h) => h?.newStatus === 'CANCELLED');
 
   const timeline = [
     { title: 'Ordered', desc: order.awaitingPayment ? order.paymentStatusLabel : 'Order placed', done: true },
@@ -160,303 +163,347 @@ export default function OrderDetailsPage() {
     },
   ];
 
+  // Status badge, colored like the cart and checkout pills
+  const statusBadge = isDelivered ? (
+    <span className={`${statusBadgeClass} bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400`}>
+      <CheckCircle2 className="w-3.5 h-3.5" />
+      {order.statusLabel}
+    </span>
+  ) : isCancelled ? (
+    <span className={`${statusBadgeClass} bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400`}>
+      <XCircle className="w-3.5 h-3.5" />
+      {order.statusLabel}
+    </span>
+  ) : order.awaitingPayment ? (
+    <span className={`${statusBadgeClass} bg-yellow-100 dark:bg-yellow-500/15 text-yellow-800 dark:text-yellow-300`}>
+      <Clock className="w-3.5 h-3.5" />
+      {order.paymentStatusLabel}
+    </span>
+  ) : (
+    <span className={`${statusBadgeClass} bg-gray-100 dark:bg-gray-800 text-foreground`}>
+      <Truck className="w-3.5 h-3.5" />
+      {order.statusLabel}
+    </span>
+  );
+
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto space-y-6">
+    <div className="min-h-screen bg-background text-foreground">
 
-        {/* Back Link & Breadcrumbs */}
-        <div className="flex items-center justify-between pb-3 border-b border-gray-200">
-          <Link
-            href="/account/orders"
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#2874f0] hover:text-[#1b63d9] transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to All Orders
-          </Link>
-
-          <div className="flex items-center gap-2 text-xs font-semibold text-gray-500">
-            <span>Order #{order.orderNumber || order.id}</span>
-          </div>
+      {/* Promo strip in the brand yellow */}
+      <div className="bg-yellow-400 text-black">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-center gap-2 text-xs sm:text-sm font-medium">
+          <Package className="w-4 h-4 shrink-0" />
+          <span>Track, cancel or reorder your purchases · Easy 7-day returns</span>
         </div>
+      </div>
 
-        {/* Header Hero Card */}
-        <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 text-white p-5 sm:p-6 rounded-2xl shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-1">
-            <span className="text-xs uppercase tracking-wider text-blue-200 font-semibold">
-              Order Details
-            </span>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              #{order.orderNumber || order.id}
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+
+        {/* Header Section */}
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6 sm:mb-8">
+          <div className="min-w-0">
+            <nav className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 mb-1.5">
+              <Link href="/" className="hover:text-foreground transition-colors">Home</Link>
+              <ChevronRight className="w-3 h-3" />
+              <Link href="/account/orders" className="hover:text-foreground transition-colors">Orders</Link>
+              <ChevronRight className="w-3 h-3" />
+              <span className="font-medium text-foreground truncate">#{order.orderNumber || order.id}</span>
+            </nav>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight break-all">
+              Order #{order.orderNumber || order.id}
             </h1>
-            <p className="text-xs sm:text-sm text-blue-100 flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5" />
-              Placed on {order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide flex items-center gap-1.5 ${
-              isDelivered
-                ? 'bg-emerald-400 text-emerald-950'
-                : isCancelled
-                ? 'bg-red-400 text-red-950'
-                : 'bg-amber-300 text-amber-950'
-            }`}>
-              {isDelivered && <CheckCircle2 className="w-3.5 h-3.5" />}
-              {isCancelled && <XCircle className="w-3.5 h-3.5" />}
-              {!isDelivered && !isCancelled && <Truck className="w-3.5 h-3.5" />}
-              {order.statusLabel}
-            </span>
-
-            <button
-              onClick={() => window.print()}
-              className="py-1.5 px-3 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-bold border border-white/20 transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Print
-            </button>
-          </div>
-        </div>
-
-        {/* Tracking Timeline */}
-        {!isCancelled && (
-          <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-5 sm:p-6">
-            <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wide mb-6 flex items-center gap-2">
-              <Truck className="w-4 h-4 text-[#2874f0]" />
-              Delivery Progress
-            </h3>
-
-            <div className="relative flex flex-col sm:flex-row justify-between gap-6 sm:gap-2">
-              {timeline.map((step, idx) => (
-                <div key={idx} className="flex-1 flex sm:flex-col items-start sm:items-center text-left sm:text-center gap-3 sm:gap-2 relative">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-                    step.done ? 'bg-emerald-600 text-white shadow-xs' : 'bg-gray-200 text-gray-600'
-                  }`}>
-                    {step.done ? '✓' : idx + 1}
-                  </div>
-                  <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-gray-900">{step.title}</h4>
-                    <p className="text-[11px] text-gray-500 mt-0.5">{step.desc}</p>
-                  </div>
-                </div>
-              ))}
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+              {statusBadge}
+              <span className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
+                <Clock className="w-3.5 h-3.5" />
+                Placed on {order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+              </span>
             </div>
           </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button onClick={() => window.print()} className={`${secondaryButtonClass} px-4 py-2 text-sm`}>
+              <Printer className="w-4 h-4" />
+              Print
+            </button>
+            <Link href="/account/orders" className={`${secondaryButtonClass} px-4 py-2 text-sm`}>
+              <ArrowLeft className="w-4 h-4" />
+              All orders
+            </Link>
+          </div>
+        </div>
+
+        {/* Delivery Progress / Cancelled notice */}
+        {isCancelled ? (
+          <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 p-4 sm:p-5">
+            <XCircle className="w-5 h-5 shrink-0 text-red-600 dark:text-red-400 mt-0.5" />
+            <div className="text-sm">
+              <p className="font-semibold text-red-700 dark:text-red-400">This order was cancelled</p>
+              <p className="mt-0.5 text-red-700/80 dark:text-red-400/80">
+                {cancelEntry?.changedAt
+                  ? `Cancelled on ${new Date(cancelEntry.changedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                  : 'Cancelled'}
+                {cancelEntry?.remarks ? ` · ${cancelEntry.remarks}` : ''}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <section className="mb-6 rounded-xl border border-gray-200 dark:border-gray-800 p-5 sm:p-6" aria-label="Delivery progress">
+            <h2 className="mb-6 flex items-center gap-2 text-base font-semibold">
+              <Truck className="w-4 h-4" />
+              Delivery progress
+            </h2>
+
+            <ol className="flex flex-col sm:flex-row gap-5 sm:gap-0">
+              {timeline.map((step, idx) => {
+                const isNext = !step.done && (idx === 0 || timeline[idx - 1].done);
+                return (
+                  <li key={step.title} className="relative flex sm:flex-1 sm:flex-col items-start sm:items-center gap-3 sm:gap-2 sm:text-center">
+                    {/* Connector from the previous step */}
+                    {idx > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className={`hidden sm:block absolute top-4 right-1/2 h-0.5 w-full ${
+                          step.done ? 'bg-foreground' : 'bg-gray-200 dark:bg-gray-800'
+                        }`}
+                      />
+                    )}
+                    <span
+                      className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                        step.done
+                          ? 'bg-foreground text-background'
+                          : isNext
+                          ? 'bg-yellow-400 text-black'
+                          : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
+                      }`}
+                    >
+                      {step.done ? <Check className="w-4 h-4" strokeWidth={3} /> : idx + 1}
+                    </span>
+                    <div>
+                      <h4 className={`text-sm font-semibold ${step.done || isNext ? '' : 'text-gray-400 dark:text-gray-500'}`}>
+                        {step.title}
+                      </h4>
+                      <p className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">{step.desc}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
         )}
 
-        {/* Main 2-Column Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        {/* Layout: Items column + Summary column */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
-          {/* Left 2 Cols: Items & Reviews */}
-          <div className="lg:col-span-2 space-y-6">
+          {/* Left: Items & Rating */}
+          <div className="lg:col-span-8 flex flex-col gap-4">
 
             {/* Items Card */}
-            <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-5 sm:p-6 space-y-4">
-              <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wide pb-3 border-b border-gray-100 flex items-center gap-2">
-                <Package className="w-4 h-4 text-[#2874f0]" />
-                Items Ordered ({(order.items || []).length})
-              </h3>
+            <section className="rounded-xl border border-gray-200 dark:border-gray-800" aria-label="Items in this order">
+              <h2 className="flex items-center gap-2 border-b border-gray-200 dark:border-gray-800 px-4 sm:px-5 py-4 text-base font-semibold">
+                <Package className="w-4 h-4" />
+                Items in this order ({(order.items || []).length})
+              </h2>
 
-              <div className="divide-y divide-gray-100">
+              <div className="divide-y divide-gray-200 dark:divide-gray-800 px-4 sm:px-5">
                 {(order.items || []).map((item, idx) => (
-                  <div key={item.id || idx} className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div key={item.id || idx} className="group flex flex-col sm:flex-row sm:items-center gap-4 py-4">
                     <div className="flex items-center gap-4 flex-1 min-w-0">
-                      <div className="w-20 h-20 bg-gray-50 border border-gray-200 rounded-lg p-1.5 shrink-0 flex items-center justify-center overflow-hidden">
+                      <Link
+                        href={`/products/${item.productId || ''}`}
+                        className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-lg bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-2 overflow-hidden"
+                      >
                         <img
                           src={item.productImage || '/placeholder-image.jpg'}
                           alt={item.productName || 'Product'}
-                          className="max-h-full max-w-full object-contain"
+                          className="max-h-full max-w-full object-contain mix-blend-multiply dark:mix-blend-normal group-hover:scale-105 transition-transform duration-300"
                         />
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-1">
+                      </Link>
+                      <div className="min-w-0 flex-1">
                         <Link
                           href={`/products/${item.productId || ''}`}
-                          className="font-bold text-sm sm:text-base text-gray-900 hover:text-blue-600 line-clamp-2 transition-colors"
+                          className="text-sm sm:text-base font-semibold leading-snug line-clamp-2 hover:underline underline-offset-2"
                         >
                           {item.productName}
                         </Link>
-                        <p className="text-sm font-extrabold text-gray-900">
-                          {formatCurrency(item.price)}
-                          <span className="text-xs font-normal text-gray-500 ml-1">× {item.quantity || 1}</span>
+                        <p className="mt-1 text-sm">
+                          <span className="font-bold tabular-nums">{formatCurrency(item.lineTotal)}</span>
+                          <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">
+                            {formatCurrency(item.price)} × {item.quantity || 1}
+                          </span>
                         </p>
                       </div>
                     </div>
 
                     <button
                       onClick={() => handleBuyAgain(item)}
-                      className="py-2 px-4 border border-gray-300 hover:bg-gray-100 text-gray-800 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                      className={`${secondaryButtonClass} shrink-0 self-start sm:self-auto px-4 py-2 text-xs`}
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      Buy Again
+                      Buy again
                     </button>
                   </div>
                 ))}
               </div>
 
               {order.canCancel && (
-                <div className="pt-3 border-t border-gray-100 flex justify-end">
+                <div className="flex justify-end border-t border-gray-200 dark:border-gray-800 px-4 sm:px-5 py-3">
                   <button
                     onClick={handleCancel}
                     disabled={isCancelling}
-                    className="py-2 px-4 text-xs font-semibold text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg border border-red-200 transition-colors cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors disabled:opacity-50 cursor-pointer"
                   >
-                    {isCancelling ? 'Cancelling...' : 'Cancel Order'}
+                    <XCircle className="w-3.5 h-3.5" />
+                    {isCancelling ? 'Cancelling...' : 'Cancel order'}
                   </button>
                 </div>
               )}
-            </div>
+            </section>
 
             {/* Rating Section */}
             {isDelivered && (
-              <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-5 sm:p-6 space-y-3">
-                <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wide flex items-center gap-2">
-                  <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
-                  Rate Your Experience
-                </h3>
-                <p className="text-xs text-gray-500">
+              <section className="rounded-xl border border-gray-200 dark:border-gray-800 p-4 sm:p-5">
+                <h2 className="flex items-center gap-2 text-base font-semibold">
+                  <Star className="w-4 h-4 fill-yellow-400 text-yellow-500" />
+                  Rate your experience
+                </h2>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                   How satisfied are you with the quality and delivery of this order?
                 </p>
 
                 {hasRated ? (
-                  <div className="p-3 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-bold flex items-center gap-2 border border-emerald-200">
+                  <p className="mt-4 flex items-center gap-2 rounded-lg bg-green-50 dark:bg-green-950/30 p-3 text-xs font-semibold text-green-700 dark:text-green-400">
                     <CheckCircle2 className="w-4 h-4" />
                     Thank you! Your feedback has been registered.
-                  </div>
+                  </p>
                 ) : (
-                  <div className="space-y-3 pt-1">
-                    <div className="flex gap-2">
+                  <div className="mt-3 flex flex-wrap items-center gap-4">
+                    <div className="flex gap-1">
                       {[1, 2, 3, 4, 5].map((s) => (
                         <button
                           key={s}
                           type="button"
                           onClick={() => setRating(s)}
                           className="p-1 hover:scale-110 transition-transform cursor-pointer"
+                          aria-label={`${s} star${s > 1 ? 's' : ''}`}
                         >
                           <Star
                             className={`w-7 h-7 ${
-                              s <= rating
-                                ? 'fill-amber-400 text-amber-500'
-                                : 'text-gray-300 hover:text-amber-400'
+                              s <= rating ? 'fill-yellow-400 text-yellow-500' : 'text-gray-300 dark:text-gray-600 hover:text-yellow-400'
                             }`}
                           />
                         </button>
                       ))}
                     </div>
-
-                    <button
-                      onClick={handleRatingSubmit}
-                      className="py-2 px-5 bg-gray-900 hover:bg-black text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
-                    >
-                      Submit Rating
+                    <button onClick={handleRatingSubmit} className={`${primaryButtonClass} px-5 py-2 text-sm`}>
+                      Submit rating
                     </button>
                   </div>
                 )}
-              </div>
+              </section>
             )}
 
           </div>
 
-          {/* Right Col: Price Breakdown & Delivery Address */}
-          <div className="space-y-6">
+          {/* Right: Summary, Address, Payment, Help (same cards as the cart sidebar) */}
+          <aside className="lg:col-span-4 lg:sticky lg:top-36 space-y-4">
 
             {/* Price Details */}
-            <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-5 space-y-3">
-              <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wide pb-2 border-b border-gray-100">
-                Price Breakdown
-              </h3>
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 p-5 sm:p-6">
+              <h2 className="text-lg font-bold">Order summary</h2>
 
-              <div className="space-y-2 text-xs text-gray-600">
-                <div className="flex justify-between">
-                  <span>List Price</span>
-                  <span className="font-semibold text-gray-900">{formatCurrency(order.summary.subTotal)}</span>
+              <dl className="mt-4 space-y-3 text-sm">
+                <div className="flex justify-between items-center">
+                  <dt className="text-gray-500 dark:text-gray-400">Price ({totalItemCount} {totalItemCount === 1 ? 'item' : 'items'})</dt>
+                  <dd className="font-semibold tabular-nums">{formatCurrency(order.summary.subTotal)}</dd>
                 </div>
-                {order.summary.discount > 0 && (
-                  <div className="flex justify-between text-emerald-600">
-                    <span>Discount</span>
-                    <span className="font-bold">-{formatCurrency(order.summary.discount)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between">
-                  <span>Delivery Charges</span>
-                  {order.summary.deliveryFee > 0 ? (
-                    <span className="font-semibold text-gray-900">{formatCurrency(order.summary.deliveryFee)}</span>
+                <div className="flex justify-between items-center">
+                  <dt className="text-gray-500 dark:text-gray-400">Discount</dt>
+                  {order.summary.discount > 0 ? (
+                    <dd className="font-semibold text-green-600 dark:text-green-400 tabular-nums">-{formatCurrency(order.summary.discount)}</dd>
                   ) : (
-                    <span className="font-bold text-emerald-600 uppercase">FREE</span>
+                    <dd className="text-gray-400 tabular-nums">₹0</dd>
+                  )}
+                </div>
+                <div className="flex justify-between items-center">
+                  <dt className="text-gray-500 dark:text-gray-400">Delivery</dt>
+                  {order.summary.deliveryFee > 0 ? (
+                    <dd className="font-semibold tabular-nums">{formatCurrency(order.summary.deliveryFee)}</dd>
+                  ) : (
+                    <dd className="font-semibold text-green-600 dark:text-green-400">FREE</dd>
                   )}
                 </div>
                 {order.summary.tax > 0 && (
-                  <div className="flex justify-between">
-                    <span>Tax (GST)</span>
-                    <span className="font-semibold text-gray-900">{formatCurrency(order.summary.tax)}</span>
+                  <div className="flex justify-between items-center">
+                    <dt className="text-gray-500 dark:text-gray-400">Taxes & GST</dt>
+                    <dd className="font-semibold tabular-nums">{formatCurrency(order.summary.tax)}</dd>
                   </div>
                 )}
-                <div className="pt-2 border-t border-gray-100 flex justify-between items-baseline font-bold text-sm text-gray-900">
-                  <span>{order.isPaid ? 'Total Paid' : 'Order Total'}</span>
-                  <span className="text-lg text-[#2874f0]">{formatCurrency(order.summary.totalAmount)}</span>
+                <div className="flex justify-between items-baseline gap-2 border-t border-gray-200 dark:border-gray-800 pt-4">
+                  <dt className="text-base font-semibold">{order.isPaid ? 'Total paid' : 'Order total'}</dt>
+                  <dd className="text-2xl font-extrabold tabular-nums">{formatCurrency(order.summary.totalAmount)}</dd>
                 </div>
-              </div>
+              </dl>
             </div>
 
             {/* Delivery Address */}
-            <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-5 space-y-2">
-              <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wide pb-2 border-b border-gray-100 flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-gray-500" />
-                Delivery Address
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 p-4 sm:p-5">
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                <MapPin className="w-4 h-4" />
+                Delivery address
               </h3>
-
-              <p className="text-xs font-bold text-gray-900 mt-2">
-                {order.shippingAddress.fullName}
-              </p>
-              <p className="text-xs text-gray-600 leading-relaxed">
+              <p className="mt-3 text-sm font-semibold">{order.shippingAddress.fullName}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
                 {[order.shippingAddress.street, order.shippingAddress.city, order.shippingAddress.state].filter(Boolean).join(', ')} - {order.shippingAddress.pincode}
               </p>
-              <p className="text-xs text-gray-500 pt-1">
-                Phone: <span className="font-semibold text-gray-800">{order.shippingAddress.mobile}</span>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                Phone: <span className="font-medium text-foreground">{order.shippingAddress.mobile}</span>
               </p>
             </div>
 
             {/* Payment Method */}
-            <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-5 space-y-2">
-              <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wide pb-2 border-b border-gray-100 flex items-center gap-1.5">
-                <CreditCard className="w-4 h-4 text-gray-500" />
-                Payment Method
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 p-4 sm:p-5">
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                <CreditCard className="w-4 h-4" />
+                Payment
               </h3>
-              <p className="text-xs font-semibold text-gray-800">
-                {order.paymentMethodLabel}
-              </p>
-              <p className={`text-[11px] font-bold px-2.5 py-1 rounded-md w-fit border ${
-                order.isPaid
-                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                  : order.awaitingPayment
-                  ? 'text-amber-700 bg-amber-50 border-amber-200'
-                  : 'text-gray-700 bg-gray-50 border-gray-200'
-              }`}>
-                Payment Status: {order.paymentStatusLabel}
-              </p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-medium">{order.paymentMethodLabel}</span>
+                <span
+                  className={`${statusBadgeClass} ${
+                    order.isPaid
+                      ? 'bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400'
+                      : order.awaitingPayment
+                      ? 'bg-yellow-100 dark:bg-yellow-500/15 text-yellow-800 dark:text-yellow-300'
+                      : 'bg-gray-100 dark:bg-gray-800 text-foreground'
+                  }`}
+                >
+                  {order.paymentStatusLabel}
+                </span>
+              </div>
             </div>
 
             {/* Need Help CTA */}
-            <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 space-y-2 text-xs">
-              <div className="flex items-center gap-2 font-bold text-blue-900">
-                <HelpCircle className="w-4 h-4 text-[#2874f0]" />
+            <div className="rounded-2xl border border-yellow-200 dark:border-yellow-500/30 bg-yellow-50/60 dark:bg-yellow-500/10 p-4 sm:p-5 text-xs">
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                <HelpCircle className="w-4 h-4" />
                 Need help with this order?
-              </div>
-              <p className="text-gray-600">
+              </h3>
+              <p className="mt-1.5 text-gray-600 dark:text-gray-400">
                 Contact our customer support for return, replacement, or invoice queries.
               </p>
               <Link
                 href="/policy/returns"
-                className="inline-flex items-center gap-1 text-blue-600 font-bold hover:underline pt-1"
+                className="mt-2 inline-flex items-center gap-1 font-semibold hover:underline underline-offset-2"
               >
-                Returns & Refund Policy
+                Returns &amp; refund policy
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
 
-          </div>
+          </aside>
 
         </div>
-
       </div>
     </div>
   );

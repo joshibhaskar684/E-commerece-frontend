@@ -5,29 +5,24 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Cookies from 'js-cookie';
 import { useDispatch, useSelector } from 'react-redux';
-import { 
-  Package, 
-  Search, 
-  Filter, 
-  Truck, 
-  CheckCircle2, 
-  Clock, 
-  XCircle, 
-  ChevronRight, 
-  FileText, 
-  RotateCcw, 
-  Star, 
-  AlertCircle, 
-  ShoppingBag, 
-  ArrowRight, 
-  MapPin, 
-  Calendar, 
-  ChevronDown, 
-  ShieldCheck, 
-  X, 
-  Printer, 
-  Download,
-  ExternalLink
+import {
+  Package,
+  Search,
+  Truck,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  ChevronRight,
+  FileText,
+  RotateCcw,
+  Star,
+  AlertCircle,
+  ShoppingBag,
+  MapPin,
+  Calendar,
+  X,
+  Printer,
+  Check
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { getOrderRequest, cancelOrderRequest } from '@/redux-store/Order/action';
@@ -52,6 +47,43 @@ const formatCurrency = (amount) => {
 };
 
 const EMPTY_ORDERS = [];
+
+// Shared styles, matching the cart and checkout pages
+const inputBaseClass =
+  'border border-gray-200 dark:border-gray-800 bg-background px-3 py-2.5 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-yellow-500/50 focus:border-yellow-500 transition-all';
+const primaryButtonClass =
+  'inline-flex items-center justify-center gap-1.5 rounded-full bg-yellow-400 hover:bg-yellow-500 active:scale-[0.99] text-black font-semibold shadow-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+const secondaryButtonClass =
+  'inline-flex items-center justify-center gap-1.5 rounded-full border border-gray-200 dark:border-gray-800 font-medium hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+const statusBadgeClass = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold w-fit';
+
+// Centered dialog used by the tracking, cancel, invoice and review popups
+function Modal({ labelId, onClose, maxWidthClass = 'max-w-lg', children }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={labelId}
+        onClick={(e) => e.stopPropagation()}
+        className={`relative w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto rounded-2xl border border-gray-200 dark:border-gray-800 bg-background text-foreground p-6 shadow-2xl animate-in zoom-in-95 duration-150`}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-4 right-4 p-1.5 rounded-full text-gray-400 hover:text-foreground hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+          aria-label="Close"
+        >
+          <X className="w-5 h-5" />
+        </button>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 // Tracking steps; a step is done once the order reaches that status in the delivery flow
 const TRACKING_STEPS = [
@@ -188,37 +220,37 @@ export default function OrdersPage() {
     setReviewRating(5);
   };
 
-  // Helper for status badge
+  // Status badge, colored like the cart and checkout pills
   const renderStatusBadge = (order) => {
     if (order.status === 'DELIVERED') {
       return (
-        <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full text-xs font-bold w-fit">
+        <span className={`${statusBadgeClass} bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400`}>
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Delivered{order.deliveredDate ? ` on ${order.deliveredDate}` : ''}</span>
-        </div>
+          Delivered{order.deliveredDate ? ` on ${order.deliveredDate}` : ''}
+        </span>
       );
     }
     if (order.status === 'CANCELLED') {
       return (
-        <div className="flex items-center gap-2 text-red-700 bg-red-50 border border-red-200 px-3 py-1 rounded-full text-xs font-bold w-fit">
+        <span className={`${statusBadgeClass} bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400`}>
           <XCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>Cancelled</span>
-        </div>
+          Cancelled
+        </span>
       );
     }
     if (order.awaitingPayment) {
       return (
-        <div className="flex items-center gap-2 text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full text-xs font-bold w-fit">
+        <span className={`${statusBadgeClass} bg-yellow-100 dark:bg-yellow-500/15 text-yellow-800 dark:text-yellow-300`}>
           <Clock className="w-3.5 h-3.5 shrink-0" />
-          <span>{order.paymentStatusLabel}</span>
-        </div>
+          {order.paymentStatusLabel}
+        </span>
       );
     }
     return (
-      <div className="flex items-center gap-2 text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1 rounded-full text-xs font-bold w-fit">
+      <span className={`${statusBadgeClass} bg-gray-100 dark:bg-gray-800 text-foreground`}>
         <Truck className="w-3.5 h-3.5 shrink-0" />
-        <span>Expected Delivery: {order.expectedDelivery || 'in 2-3 days'}</span>
-      </div>
+        Arriving by {order.expectedDelivery || 'soon'}
+      </span>
     );
   };
 
@@ -229,107 +261,108 @@ export default function OrdersPage() {
     return `Order ${order.statusLabel?.toLowerCase() || 'placed'}`;
   };
 
+  const statusTabs = [
+    { id: 'ALL', label: 'All orders' },
+    { id: 'IN_TRANSIT', label: 'On the way' },
+    { id: 'DELIVERED', label: 'Delivered' },
+    { id: 'CANCELLED', label: 'Cancelled' },
+  ];
+
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 py-6 sm:py-10 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-screen bg-background text-foreground">
 
-        {/* ================= PAGE HEADER & BREADCRUMBS ================= */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-gray-200">
+      {/* Promo strip in the brand yellow */}
+      <div className="bg-yellow-400 text-black">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-center gap-2 text-xs sm:text-sm font-medium">
+          <Package className="w-4 h-4 shrink-0" />
+          <span>Track, cancel or reorder your purchases · Easy 7-day returns</span>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+
+        {/* Header Section */}
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6 sm:mb-8">
           <div>
-            <div className="flex items-center gap-2 text-xs text-gray-500 font-medium mb-1">
-              <Link href="/" className="hover:text-blue-600 transition-colors">
-                Home
-              </Link>
-              <ChevronRight className="w-3 h-3 text-gray-400" />
-              <Link href="/account/profile" className="hover:text-blue-600 transition-colors">
-                My Account
-              </Link>
-              <ChevronRight className="w-3 h-3 text-gray-400" />
-              <span className="text-gray-900 font-semibold">Orders</span>
-            </div>
-            
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-gray-900 flex items-center gap-3">
-              <Package className="w-7 h-7 text-[#2874f0]" />
-              My Orders
-              <span className="text-xs font-bold px-2.5 py-0.5 bg-blue-100 text-[#2874f0] rounded-full">
-                {orders.length} {orders.length === 1 ? 'Order' : 'Orders'}
-              </span>
-            </h1>
+            <nav className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 mb-1.5">
+              <Link href="/" className="hover:text-foreground transition-colors">Home</Link>
+              <ChevronRight className="w-3 h-3" />
+              <Link href="/account/profile" className="hover:text-foreground transition-colors">My Account</Link>
+              <ChevronRight className="w-3 h-3" />
+              <span className="font-medium text-foreground">Orders</span>
+            </nav>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Orders</h1>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              {orders.length} {orders.length === 1 ? 'order' : 'orders'} placed
+            </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/products"
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold text-[#2874f0] bg-white border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors shadow-xs"
-            >
-              <ShoppingBag className="w-4 h-4" />
-              Explore Products
-            </Link>
-          </div>
+          <Link href="/products" className={`${secondaryButtonClass} px-4 py-2 text-sm self-start sm:self-auto`}>
+            <ShoppingBag className="w-4 h-4" />
+            Explore products
+          </Link>
         </div>
 
-        {/* ================= SEARCH & FILTER CONTROLS ================= */}
-        <div className="bg-white rounded-xl shadow-xs border border-gray-200 p-4 space-y-4">
-          
-          <div className="flex flex-col md:flex-row items-center gap-3">
-            
-            {/* Search Input */}
-            <div className="relative flex-1 w-full">
-              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        {/* Search & Filters */}
+        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 p-4 space-y-4 mb-6">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
+            {/* Search Input (same pill as the navbar search) */}
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-yellow-500" />
               <input
                 type="text"
-                placeholder="Search orders by product name, brand, or Order ID..."
+                placeholder="Search by product name or order ID..."
+                aria-label="Search orders"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-10 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
+                className={`${inputBaseClass} w-full rounded-full pl-10 pr-10`}
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-foreground hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                  aria-label="Clear search"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
-            {/* Time Filter Select */}
-            <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
-              <Calendar className="w-4 h-4 text-gray-500 hidden sm:block" />
+            {/* Time Filter */}
+            <div className="relative shrink-0">
+              <Calendar className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 dark:text-gray-400" />
               <select
                 value={timeFilter}
+                aria-label="Filter orders by time"
                 onChange={(e) => {
                   setTimeFilter(e.target.value);
                   setTimeFilterNow(Date.now());
                 }}
-                className="w-full md:w-auto px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-xs sm:text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                className={`${inputBaseClass} w-full md:w-auto rounded-full pl-10 pr-8 font-medium cursor-pointer`}
               >
-                <option value="ALL">All Time</option>
-                <option value="30_DAYS">Last 30 Days</option>
-                <option value="3_MONTHS">Past 3 Months</option>
+                <option value="ALL">All time</option>
+                <option value="30_DAYS">Last 30 days</option>
+                <option value="3_MONTHS">Past 3 months</option>
                 <option value="2026">2026</option>
               </select>
             </div>
-
           </div>
 
           {/* Status Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 border-t border-gray-100 scrollbar-none">
-            {[
-              { id: 'ALL', label: 'All Orders' },
-              { id: 'IN_TRANSIT', label: 'On The Way / Confirmed' },
-              { id: 'DELIVERED', label: 'Delivered' },
-              { id: 'CANCELLED', label: 'Cancelled' },
-            ].map((tab) => {
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none" role="tablist" aria-label="Order status">
+            {statusTabs.map((tab) => {
               const isActive = statusFilter === tab.id;
               return (
                 <button
                   key={tab.id}
+                  role="tab"
+                  aria-selected={isActive}
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                  className={`shrink-0 rounded-full px-4 py-1.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#2874f0] text-white shadow-xs'
-                      : 'bg-gray-100 hover:bg-gray-200 text-gray-600'
+                      ? 'bg-yellow-400 text-black shadow-sm'
+                      : 'border border-gray-200 dark:border-gray-800 bg-background hover:bg-gray-100 dark:hover:bg-gray-800'
                   }`}
                 >
                   {tab.label}
@@ -337,65 +370,58 @@ export default function OrdersPage() {
               );
             })}
           </div>
-
         </div>
 
         {/* ================= ORDER CARDS LIST ================= */}
         {initialLoading || (isLoading && orders.length === 0) ? (
-          <div className="space-y-4">
+          <div className="space-y-4 animate-pulse">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="bg-white rounded-xl p-6 border border-gray-200 animate-pulse space-y-4">
-                <div className="h-6 bg-gray-200 rounded w-1/3"></div>
-                <div className="h-20 bg-gray-200 rounded-lg"></div>
+              <div key={i} className="rounded-xl border border-gray-200 dark:border-gray-800 p-5 space-y-4">
+                <div className="h-5 w-1/3 rounded-md bg-foreground/10"></div>
+                <div className="flex gap-4">
+                  <div className="h-20 w-20 rounded-lg bg-foreground/10"></div>
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-2/3 rounded-md bg-foreground/10"></div>
+                    <div className="h-4 w-1/4 rounded-md bg-foreground/10"></div>
+                  </div>
+                </div>
               </div>
             ))}
           </div>
         ) : ordersError && orders.length === 0 ? (
 
           /* Error State */
-          <div className="bg-white rounded-2xl border border-red-200 p-10 sm:p-14 text-center shadow-xs">
-            <div className="w-20 h-20 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
-              <AlertCircle className="w-10 h-10" />
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200 dark:border-gray-800 px-4 py-14 text-center">
+            <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-red-50 dark:bg-red-950/30 ring-8 ring-red-50/50 dark:ring-red-950/10">
+              <AlertCircle className="w-10 h-10 text-red-500" strokeWidth={1.5} />
             </div>
-            <h3 className="text-xl font-bold text-gray-900 mb-1">Couldn&apos;t load your orders</h3>
-            <p className="text-gray-500 text-xs sm:text-sm max-w-sm mx-auto mb-6">{ordersError}</p>
-            <button
-              onClick={fetchOrders}
-              className="px-5 py-2.5 bg-[#2874f0] hover:bg-[#1b63d9] text-white text-xs sm:text-sm font-bold rounded-lg transition-colors cursor-pointer"
-            >
-              Try Again
+            <h3 className="text-xl font-bold">Couldn&apos;t load your orders</h3>
+            <p className="mt-2 mb-6 max-w-sm text-sm text-gray-500 dark:text-gray-400">{ordersError}</p>
+            <button onClick={fetchOrders} className={`${primaryButtonClass} px-6 py-2.5 text-sm`}>
+              Try again
             </button>
           </div>
 
         ) : filteredOrders.length === 0 ? (
-          
-          /* Empty State */
-          <div className="bg-white rounded-2xl border border-gray-200 p-10 sm:p-14 text-center shadow-xs">
-            <div className="w-20 h-20 bg-blue-50 text-[#2874f0] rounded-full flex items-center justify-center mx-auto mb-4">
-              <Package className="w-10 h-10" />
+
+          /* Empty State (same look as the empty cart) */
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200 dark:border-gray-800 px-4 py-14 text-center">
+            <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-gray-50 dark:bg-gray-800/30 ring-8 ring-gray-50/50 dark:ring-gray-800/10">
+              <Package className="w-10 h-10 text-gray-300 dark:text-gray-600" strokeWidth={1.5} />
             </div>
-            <h3 className="text-xl font-bold text-gray-900 mb-1">
-              No Orders Found
-            </h3>
-            <p className="text-gray-500 text-xs sm:text-sm max-w-sm mx-auto mb-6">
+            <h3 className="text-xl font-bold">No orders found</h3>
+            <p className="mt-2 mb-6 max-w-sm text-sm text-gray-500 dark:text-gray-400">
               {searchQuery
-                ? `No results matching "${searchQuery}". Try searching with another keyword.`
+                ? `No results matching "${searchQuery}". Try another keyword.`
                 : "You don't have any orders under this category yet."}
             </p>
             {searchQuery ? (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs sm:text-sm font-bold rounded-lg transition-colors cursor-pointer"
-              >
-                Clear Search
+              <button onClick={() => setSearchQuery('')} className={`${secondaryButtonClass} px-6 py-2.5 text-sm`}>
+                Clear search
               </button>
             ) : (
-              <Link
-                href="/products"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#2874f0] hover:bg-[#1b63d9] text-white text-xs sm:text-sm font-bold rounded-lg shadow-sm transition-all"
-              >
-                Start Shopping
-                <ArrowRight className="w-4 h-4" />
+              <Link href="/products" className={`${primaryButtonClass} px-6 py-2.5 text-sm`}>
+                Start shopping
               </Link>
             )}
           </div>
@@ -420,63 +446,55 @@ export default function OrdersPage() {
               const isCancelled = order.status === 'CANCELLED';
 
               return (
-                <div
+                <article
                   key={order.id || order.orderNumber}
-                  className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden hover:border-gray-300 transition-all duration-200"
+                  className="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800 bg-background hover:shadow-md transition-shadow duration-200"
                 >
-                  
+
                   {/* Top Bar (Order Metadata) */}
-                  <div className="bg-gray-50/80 px-4 sm:px-6 py-3 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="flex flex-wrap items-center gap-4 sm:gap-8">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 px-4 sm:px-5 py-3 text-xs">
+                    <dl className="flex flex-wrap items-center gap-x-6 gap-y-2">
                       <div>
-                        <span className="text-gray-500 block text-[11px] font-medium uppercase">
-                          Order Placed
-                        </span>
-                        <span className="font-bold text-gray-900">{orderDate}</span>
+                        <dt className="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Order placed</dt>
+                        <dd className="font-semibold">{orderDate}</dd>
                       </div>
-
                       <div>
-                        <span className="text-gray-500 block text-[11px] font-medium uppercase">
-                          Total
-                        </span>
-                        <span className="font-extrabold text-[#2874f0]">{formatCurrency(totalAmount)}</span>
+                        <dt className="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Total</dt>
+                        <dd className="font-bold tabular-nums">{formatCurrency(totalAmount)}</dd>
                       </div>
-
                       <div>
-                        <span className="text-gray-500 block text-[11px] font-medium uppercase">
-                          Ship To
-                        </span>
-                        <span className="font-bold text-gray-900 flex items-center gap-1">
-                          {recipientName}
-                        </span>
+                        <dt className="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Ship to</dt>
+                        <dd className="font-semibold">{recipientName}</dd>
                       </div>
-                    </div>
+                    </dl>
 
-                    <div className="flex items-center gap-3">
-                      <div className="text-right">
-                        <span className="text-gray-500 block text-[11px] font-medium uppercase">
-                          Order ID
-                        </span>
-                        <span className="font-mono font-bold text-gray-900 tracking-wider">
-                          #{orderId}
-                        </span>
-                      </div>
-
-                      <div className="h-6 w-px bg-gray-200 hidden sm:block"></div>
-
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold tracking-wide">#{orderId}</span>
                       <button
                         onClick={() => setInvoiceModalOrder(order)}
-                        className="px-2.5 py-1 text-xs font-bold text-gray-700 hover:text-blue-600 hover:bg-gray-200/60 rounded flex items-center gap-1 transition-colors cursor-pointer"
-                        title="View invoice"
+                        className={`${secondaryButtonClass} bg-background px-3 py-1.5 text-xs`}
                       >
                         <FileText className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Invoice</span>
+                        Invoice
                       </button>
+                      <Link
+                        href={`/account/orders/${order.id}`}
+                        className={`${secondaryButtonClass} bg-background px-3 py-1.5 text-xs`}
+                      >
+                        Details
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </Link>
                     </div>
                   </div>
 
+                  {/* Order Status */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 sm:px-5 pt-4">
+                    {renderStatusBadge(order)}
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{getStatusNote(order)}</span>
+                  </div>
+
                   {/* Body: Items List */}
-                  <div className="p-4 sm:p-6 divide-y divide-gray-100">
+                  <div className="divide-y divide-gray-200 dark:divide-gray-800 px-4 sm:px-5">
                     {(order.items || []).map((item, itIdx) => {
                       const itemPrice = item.price;
                       const qty = item.quantity || 1;
@@ -486,121 +504,109 @@ export default function OrdersPage() {
                       return (
                         <div
                           key={item.id || itIdx}
-                          className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+                          className="group flex flex-col sm:flex-row sm:items-center gap-4 py-4"
                         >
-                          
                           {/* Item Thumbnail & Details */}
                           <div className="flex items-center gap-4 flex-1 min-w-0">
                             <Link
                               href={`/products/${item.productId || ''}`}
-                              className="w-20 h-20 sm:w-24 sm:h-24 bg-gray-50 border border-gray-200 rounded-lg p-1.5 shrink-0 flex items-center justify-center overflow-hidden group cursor-pointer"
+                              className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-lg bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-2 overflow-hidden"
                             >
                               <img
                                 src={imageSrc}
                                 alt={item.productName || 'Product'}
-                                className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform"
+                                className="max-h-full max-w-full object-contain mix-blend-multiply dark:mix-blend-normal group-hover:scale-105 transition-transform duration-300"
                               />
                             </Link>
 
-                            <div className="min-w-0 flex-1 space-y-1">
+                            <div className="min-w-0 flex-1">
                               {item.seller && (
-                                <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+                                <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                                   Seller: {item.seller}
                                 </p>
                               )}
-
                               <Link
                                 href={`/products/${item.productId || ''}`}
-                                className="font-bold text-sm sm:text-base text-gray-900 hover:text-[#2874f0] line-clamp-2 transition-colors cursor-pointer"
+                                className="text-sm sm:text-base font-semibold leading-snug line-clamp-2 hover:underline underline-offset-2"
                               >
                                 {item.productName}
                               </Link>
-
-                              <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600">
-                                <span className="font-bold text-gray-900">{formatCurrency(lineTotal)}</span>
+                              <p className="mt-1 text-sm">
+                                <span className="font-bold tabular-nums">{formatCurrency(lineTotal)}</span>
                                 {qty > 1 && (
-                                  <span className="text-gray-500 text-xs">
+                                  <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">
                                     ({formatCurrency(itemPrice)} × {qty})
                                   </span>
                                 )}
-                              </div>
+                              </p>
                             </div>
                           </div>
 
-                          {/* Item Status Info */}
-                          <div className="w-full md:w-56 shrink-0 md:text-left space-y-1">
-                            {renderStatusBadge(order)}
-                            <p className="text-[11px] text-gray-500 pl-1">
-                              {getStatusNote(order)}
-                            </p>
-                          </div>
-
-                          {/* Action Buttons Column */}
-                          <div className="flex flex-wrap sm:flex-nowrap md:flex-col gap-2 w-full md:w-44 shrink-0">
-                            
-                            {/* Track Package */}
-                            {!isCancelled && !order.awaitingPayment && (
-                              <button
-                                onClick={() => setTrackingModalOrder(order)}
-                                className="flex-1 md:flex-none py-2 px-3 bg-[#2874f0] hover:bg-[#1b63d9] text-white text-xs font-bold rounded-lg shadow-2xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                              >
-                                <Truck className="w-3.5 h-3.5" />
-                                Track Package
-                              </button>
-                            )}
-
-                            {/* Buy Again */}
+                          {/* Item Actions */}
+                          <div className="flex flex-wrap sm:flex-col gap-2 sm:w-40 shrink-0">
                             <button
                               onClick={() => handleBuyAgain(item)}
-                              className="flex-1 md:flex-none py-2 px-3 border border-gray-300 hover:bg-gray-100 text-gray-800 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                              className={`${secondaryButtonClass} flex-1 sm:flex-none px-3 py-2 text-xs`}
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
-                              Buy Again
+                              Buy again
                             </button>
 
-                            {/* Rate Product (Delivered) */}
                             {isDelivered && (
                               <button
                                 onClick={() => setReviewModalItem(item)}
-                                className="flex-1 md:flex-none py-1.5 px-3 text-xs font-semibold text-amber-600 hover:text-amber-700 hover:bg-amber-50 rounded-lg border border-amber-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                className={`${secondaryButtonClass} flex-1 sm:flex-none px-3 py-2 text-xs`}
                               >
-                                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-                                Rate & Review
+                                <Star className="w-3.5 h-3.5 fill-yellow-400 text-yellow-500" />
+                                Rate &amp; review
                               </button>
                             )}
-
-                            {/* Cancel Order (only before it ships) */}
-                            {order.canCancel && (
-                              <button
-                                onClick={() => setCancelModalOrder(order)}
-                                className="flex-1 md:flex-none py-1.5 px-3 text-xs font-semibold text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg border border-red-200 transition-colors cursor-pointer"
-                              >
-                                Cancel Order
-                              </button>
-                            )}
-
                           </div>
-
                         </div>
                       );
                     })}
                   </div>
 
-                  {/* Card Bottom Footer: Delivery Address & Payment summary */}
-                  <div className="bg-gray-50/50 px-4 sm:px-6 py-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
-                    <div className="flex items-center gap-2">
-                      <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                      <span className="truncate max-w-md">
-                        Delivery to: <span className="font-semibold text-gray-800">{[order.shippingAddress?.street, order.shippingAddress?.city].filter(Boolean).join(', ') || '—'}</span>
+                  {/* Card Footer: Delivery Address, Payment & Order Actions */}
+                  <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-t border-gray-200 dark:border-gray-800 px-4 sm:px-5 py-3 text-xs text-gray-500 dark:text-gray-400">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-x-4 gap-y-1 min-w-0">
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <MapPin className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">
+                          Delivering to{' '}
+                          <span className="font-medium text-foreground">
+                            {[order.shippingAddress?.street, order.shippingAddress?.city].filter(Boolean).join(', ') || '—'}
+                          </span>
+                        </span>
+                      </span>
+                      <span>
+                        {order.paymentMethodLabel} · <span className="font-medium text-foreground">{order.paymentStatusLabel}</span>
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 font-medium">
-                      <span>{order.paymentMethodLabel} · <span className="font-semibold text-gray-800">{order.paymentStatusLabel}</span></span>
+                    <div className="flex flex-wrap gap-2 shrink-0">
+                      {!isCancelled && !order.awaitingPayment && (
+                        <button
+                          onClick={() => setTrackingModalOrder(order)}
+                          className={`${primaryButtonClass} px-4 py-2 text-xs`}
+                        >
+                          <Truck className="w-3.5 h-3.5" />
+                          Track package
+                        </button>
+                      )}
+                      {order.canCancel && (
+                        <button
+                          onClick={() => setCancelModalOrder(order)}
+                          className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          Cancel order
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                </div>
+                </article>
               );
             })}
           </div>
@@ -611,320 +617,272 @@ export default function OrdersPage() {
 
       {/* ================= MODAL: TRACK PACKAGE ================= */}
       {trackingModalOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 relative border border-gray-100 animate-in zoom-in-95 duration-150">
-            <button
-              onClick={() => setTrackingModalOrder(null)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 p-1.5 rounded-full hover:bg-gray-100 transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
+        <Modal labelId="tracking-title" onClose={() => setTrackingModalOrder(null)}>
+          <h2 id="tracking-title" className="flex items-center gap-2 text-lg font-bold">
+            <Truck className="w-5 h-5" />
+            Tracking information
+          </h2>
+          <p className="mt-0.5 mb-6 text-xs text-gray-500 dark:text-gray-400">
+            Order #{trackingModalOrder.orderNumber || trackingModalOrder.id}
+          </p>
+
+          {/* Tracking Progress Timeline */}
+          <ol className="relative space-y-6 pl-8 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-0.5 before:bg-gray-200 dark:before:bg-gray-800">
+            {TRACKING_STEPS.map((step, idx) => {
+              const currentRank = getOrderStatusRank(trackingModalOrder.status);
+              const stepRank = getOrderStatusRank(step.status);
+              const done = currentRank >= stepRank;
+              const isNext = !done && (idx === 0 || currentRank >= getOrderStatusRank(TRACKING_STEPS[idx - 1].status));
+              const reachedAt = formatHistoryDate(trackingModalOrder, step.status);
+
+              return (
+                <li key={step.status} className="relative">
+                  <span
+                    className={`absolute -left-8 top-0 flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${
+                      done
+                        ? 'bg-foreground text-background'
+                        : isNext
+                        ? 'bg-yellow-400 text-black'
+                        : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
+                    }`}
+                  >
+                    {done ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : isNext ? <span className="h-2 w-2 rounded-full bg-black animate-pulse" /> : idx + 1}
+                  </span>
+                  <h4 className={`text-sm font-semibold ${done || isNext ? '' : 'text-gray-400 dark:text-gray-500'}`}>
+                    {step.title}
+                  </h4>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {done && reachedAt
+                      ? `${step.desc} · ${reachedAt}`
+                      : done
+                      ? step.desc
+                      : step.status === 'DELIVERED'
+                      ? `Expected by ${trackingModalOrder.expectedDelivery || 'soon'}`
+                      : 'Pending'}
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="mt-6 flex justify-end border-t border-gray-200 dark:border-gray-800 pt-4">
+            <button onClick={() => setTrackingModalOrder(null)} className={`${secondaryButtonClass} px-5 py-2 text-sm`}>
+              Close
             </button>
-
-            <div className="flex items-center gap-2 text-blue-600 font-bold text-base mb-1">
-              <Truck className="w-5 h-5" />
-              <span>Tracking Information</span>
-            </div>
-            <p className="text-xs text-gray-500 mb-6">
-              Order #{trackingModalOrder.orderNumber || trackingModalOrder.id}
-            </p>
-
-            {/* Tracking Progress Timeline */}
-            <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-blue-200">
-              {TRACKING_STEPS.map((step, idx) => {
-                const currentRank = getOrderStatusRank(trackingModalOrder.status);
-                const stepRank = getOrderStatusRank(step.status);
-                const done = currentRank >= stepRank;
-                const isNext = !done && (idx === 0 || currentRank >= getOrderStatusRank(TRACKING_STEPS[idx - 1].status));
-                const reachedAt = formatHistoryDate(trackingModalOrder, step.status);
-
-                return (
-                  <div key={step.status} className="relative">
-                    <div className={`absolute -left-6 top-0 w-5 h-5 rounded-full flex items-center justify-center text-xs ${
-                      done ? 'bg-emerald-500 text-white' : isNext ? 'bg-blue-500 text-white animate-pulse' : 'bg-gray-300 text-gray-600'
-                    }`}>
-                      {done ? '✓' : isNext ? '●' : idx + 1}
-                    </div>
-                    <div>
-                      <h4 className={`text-sm font-bold ${done || isNext ? 'text-gray-900' : 'text-gray-400'}`}>
-                        {step.title}
-                      </h4>
-                      <p className="text-xs text-gray-500">
-                        {done && reachedAt ? `${step.desc} · ${reachedAt}` : done ? step.desc : step.status === 'DELIVERED' ? `Expected by ${trackingModalOrder.expectedDelivery || 'soon'}` : 'Pending'}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end">
-              <button
-                onClick={() => setTrackingModalOrder(null)}
-                className="py-2.5 px-6 bg-gray-900 hover:bg-black text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
-              >
-                Close Tracking
-              </button>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* ================= MODAL: CANCEL ORDER ================= */}
       {cancelModalOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 relative border border-gray-100 animate-in zoom-in-95 duration-150">
+        <Modal labelId="cancel-title" onClose={() => setCancelModalOrder(null)} maxWidthClass="max-w-md">
+          <h2 id="cancel-title" className="flex items-center gap-2 text-lg font-bold text-red-600">
+            <AlertCircle className="w-5 h-5" />
+            Cancel this order?
+          </h2>
+
+          <p className="mt-2 mb-5 text-sm text-gray-600 dark:text-gray-400">
+            Order <span className="font-mono font-semibold text-foreground">#{cancelModalOrder.orderNumber || cancelModalOrder.id}</span> will be cancelled.
+            {cancelModalOrder.isPaid ? ' This order was paid online; our team will process the refund to your original payment method.' : ''}
+          </p>
+
+          <label htmlFor="cancel-reason" className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">
+            Reason for cancellation
+          </label>
+          <select
+            id="cancel-reason"
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            className={`${inputBaseClass} w-full rounded-lg cursor-pointer`}
+          >
+            <option value="Ordered by mistake">Ordered by mistake</option>
+            <option value="Found cheaper alternative elsewhere">Found cheaper alternative elsewhere</option>
+            <option value="Delivery time is too long">Delivery time is too long</option>
+            <option value="Need to change shipping address">Need to change shipping address</option>
+            <option value="Other reason">Other reason</option>
+          </select>
+
+          <div className="mt-6 flex gap-3">
             <button
+              type="button"
               onClick={() => setCancelModalOrder(null)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 p-1.5 rounded-full hover:bg-gray-100 transition-colors cursor-pointer"
+              className={`${secondaryButtonClass} flex-1 px-4 py-2.5 text-sm`}
             >
-              <X className="w-5 h-5" />
+              Keep order
             </button>
-
-            <div className="flex items-center gap-2 text-red-600 font-bold text-base mb-2">
-              <AlertCircle className="w-5 h-5" />
-              <span>Cancel Order Confirmation</span>
-            </div>
-
-            <p className="text-xs text-gray-600 mb-4">
-              Are you sure you want to cancel order <span className="font-bold text-gray-900">#{cancelModalOrder.orderNumber || cancelModalOrder.id}</span>?{cancelModalOrder.isPaid ? ' This order was paid online; our team will process the refund to your original payment method.' : ''}
-            </p>
-
-            <div className="space-y-3 mb-6">
-              <label className="block text-xs font-bold text-gray-700">Reason for Cancellation</label>
-              <select
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-red-500 focus:outline-none cursor-pointer"
-              >
-                <option value="Ordered by mistake">Ordered by mistake</option>
-                <option value="Found cheaper alternative elsewhere">Found cheaper alternative elsewhere</option>
-                <option value="Delivery time is too long">Delivery time is too long</option>
-                <option value="Need to change shipping address">Need to change shipping address</option>
-                <option value="Other reason">Other reason</option>
-              </select>
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => setCancelModalOrder(null)}
-                className="flex-1 py-2.5 px-4 border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs font-bold rounded-lg transition-colors cursor-pointer"
-              >
-                Keep Order
-              </button>
-              <button
-                type="button"
-                disabled={isCancelling}
-                onClick={handleConfirmCancel}
-                className="flex-1 py-2.5 px-4 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                {isCancelling ? 'Cancelling...' : 'Confirm Cancellation'}
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={isCancelling}
+              onClick={handleConfirmCancel}
+              className="flex-1 inline-flex items-center justify-center rounded-full bg-red-600 hover:bg-red-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {isCancelling ? 'Cancelling...' : 'Confirm cancellation'}
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* ================= MODAL: INVOICE ================= */}
       {invoiceModalOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 sm:p-8 relative border border-gray-100 animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
-            <button
-              onClick={() => setInvoiceModalOrder(null)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 p-1.5 rounded-full hover:bg-gray-100 transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            {/* Invoice Header */}
-            <div className="flex justify-between items-start pb-6 border-b border-gray-200">
-              <div>
-                <h2 className="text-xl font-extrabold text-gray-900 tracking-tight">TAX INVOICE</h2>
-                <p className="text-xs text-gray-500 mt-1">Quick E-Commerce Retail Pvt. Ltd.</p>
-                <p className="text-[11px] text-gray-400">GSTIN: 07AAACQ9821L1ZV</p>
-              </div>
-
-              <div className="text-right">
-                <span className="text-xs font-bold text-gray-900 font-mono">
-                  #{invoiceModalOrder.orderNumber || invoiceModalOrder.id}
-                </span>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Date: {invoiceModalOrder.createdAt ? new Date(invoiceModalOrder.createdAt).toLocaleDateString('en-IN') : '—'}
-                </p>
-              </div>
+        <Modal labelId="invoice-title" onClose={() => setInvoiceModalOrder(null)} maxWidthClass="max-w-2xl">
+          {/* Invoice Header */}
+          <div className="flex items-start justify-between gap-4 border-b border-gray-200 dark:border-gray-800 pb-5 pr-8">
+            <div>
+              <h2 id="invoice-title" className="text-xl font-extrabold tracking-tight">TAX INVOICE</h2>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Quick E-Commerce Retail Pvt. Ltd.</p>
+              <p className="text-[11px] text-gray-400">GSTIN: 07AAACQ9821L1ZV</p>
             </div>
-
-            {/* Bill To & Ship To */}
-            <div className="grid grid-cols-2 gap-4 py-4 border-b border-gray-100 text-xs">
-              <div>
-                <span className="font-bold text-gray-800 uppercase block mb-1">Delivered To:</span>
-                <p className="text-gray-700 font-semibold">{invoiceModalOrder.shippingAddress?.fullName}</p>
-                <p className="text-gray-500">{invoiceModalOrder.shippingAddress?.street}</p>
-                <p className="text-gray-500">{invoiceModalOrder.shippingAddress?.city}, {invoiceModalOrder.shippingAddress?.state} - {invoiceModalOrder.shippingAddress?.pincode}</p>
-                <p className="text-gray-500">Phone: {invoiceModalOrder.shippingAddress?.mobile}</p>
-              </div>
-
-              <div className="text-right">
-                <span className="font-bold text-gray-800 uppercase block mb-1">Payment Method:</span>
-                <p className="text-gray-700 font-semibold">{invoiceModalOrder.paymentMethodLabel}</p>
-                <p className={`font-bold uppercase mt-1 ${invoiceModalOrder.isPaid ? 'text-emerald-600' : 'text-amber-600'}`}>
-                  Status: {invoiceModalOrder.paymentStatusLabel}
-                </p>
-              </div>
-            </div>
-
-            {/* Itemized Table */}
-            <div className="py-4">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-gray-200 text-gray-500 font-semibold">
-                    <th className="pb-2">Item Description</th>
-                    <th className="pb-2 text-center">Qty</th>
-                    <th className="pb-2 text-right">Price</th>
-                    <th className="pb-2 text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {(invoiceModalOrder.items || []).map((it, idx) => (
-                    <tr key={idx} className="text-gray-800">
-                      <td className="py-2.5 font-medium">{it.productName}</td>
-                      <td className="py-2.5 text-center">{it.quantity || 1}</td>
-                      <td className="py-2.5 text-right">{formatCurrency(it.price)}</td>
-                      <td className="py-2.5 text-right font-bold">{formatCurrency(it.lineTotal || it.price * (it.quantity || 1))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Invoice Totals */}
-            <div className="pt-3 border-t border-gray-100 space-y-1.5 text-xs text-gray-600">
-              <div className="flex justify-between">
-                <span>Subtotal</span>
-                <span>{formatCurrency(invoiceModalOrder.summary?.subTotal)}</span>
-              </div>
-              {invoiceModalOrder.summary?.discount > 0 && (
-                <div className="flex justify-between text-emerald-600">
-                  <span>Discount</span>
-                  <span>-{formatCurrency(invoiceModalOrder.summary.discount)}</span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span>Shipping</span>
-                <span>{invoiceModalOrder.summary?.deliveryFee > 0 ? formatCurrency(invoiceModalOrder.summary.deliveryFee) : 'FREE'}</span>
-              </div>
-              {invoiceModalOrder.summary?.tax > 0 && (
-                <div className="flex justify-between">
-                  <span>Tax (GST)</span>
-                  <span>{formatCurrency(invoiceModalOrder.summary.tax)}</span>
-                </div>
-              )}
-            </div>
-            <div className="mt-3 pt-4 border-t border-gray-200 flex justify-between items-center text-sm font-bold">
-              <span>Grand Total</span>
-              <span className="text-lg text-[#2874f0]">
-                {formatCurrency(invoiceModalOrder.summary?.totalAmount)}
-              </span>
-            </div>
-
-            {/* Footer Buttons */}
-            <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end gap-3">
-              <button
-                onClick={() => window.print()}
-                className="py-2.5 px-4 border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Printer className="w-4 h-4" />
-                Print Invoice
-              </button>
-              <button
-                onClick={() => {
-                  toast.success('Invoice downloaded successfully!');
-                  setInvoiceModalOrder(null);
-                }}
-                className="py-2.5 px-4 bg-[#2874f0] hover:bg-[#1b63d9] text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
-              >
-                <Download className="w-4 h-4" />
-                Download PDF
-              </button>
+            <div className="text-right">
+              <span className="font-mono text-xs font-bold">#{invoiceModalOrder.orderNumber || invoiceModalOrder.id}</span>
+              <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                Date: {invoiceModalOrder.createdAt ? new Date(invoiceModalOrder.createdAt).toLocaleDateString('en-IN') : '—'}
+              </p>
             </div>
           </div>
-        </div>
+
+          {/* Ship To & Payment */}
+          <div className="grid grid-cols-2 gap-4 border-b border-gray-200 dark:border-gray-800 py-4 text-xs">
+            <div>
+              <span className="mb-1 block font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Delivered to</span>
+              <p className="font-semibold">{invoiceModalOrder.shippingAddress?.fullName}</p>
+              <p className="text-gray-500 dark:text-gray-400">{invoiceModalOrder.shippingAddress?.street}</p>
+              <p className="text-gray-500 dark:text-gray-400">
+                {invoiceModalOrder.shippingAddress?.city}, {invoiceModalOrder.shippingAddress?.state} - {invoiceModalOrder.shippingAddress?.pincode}
+              </p>
+              <p className="text-gray-500 dark:text-gray-400">Phone: {invoiceModalOrder.shippingAddress?.mobile}</p>
+            </div>
+            <div className="text-right">
+              <span className="mb-1 block font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Payment</span>
+              <p className="font-semibold">{invoiceModalOrder.paymentMethodLabel}</p>
+              <p className={`mt-1 font-semibold ${invoiceModalOrder.isPaid ? 'text-green-600 dark:text-green-400' : 'text-yellow-700 dark:text-yellow-300'}`}>
+                {invoiceModalOrder.paymentStatusLabel}
+              </p>
+            </div>
+          </div>
+
+          {/* Itemized Table */}
+          <div className="py-4">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-400">
+                  <th className="pb-2 font-semibold">Item</th>
+                  <th className="pb-2 text-center font-semibold">Qty</th>
+                  <th className="pb-2 text-right font-semibold">Price</th>
+                  <th className="pb-2 text-right font-semibold">Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+                {(invoiceModalOrder.items || []).map((it, idx) => (
+                  <tr key={idx}>
+                    <td className="py-2.5 font-medium">{it.productName}</td>
+                    <td className="py-2.5 text-center">{it.quantity || 1}</td>
+                    <td className="py-2.5 text-right tabular-nums">{formatCurrency(it.price)}</td>
+                    <td className="py-2.5 text-right font-semibold tabular-nums">{formatCurrency(it.lineTotal || it.price * (it.quantity || 1))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Invoice Totals (same rows as the cart summary) */}
+          <dl className="space-y-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 p-4 text-xs">
+            <div className="flex justify-between">
+              <dt className="text-gray-500 dark:text-gray-400">Subtotal</dt>
+              <dd className="tabular-nums">{formatCurrency(invoiceModalOrder.summary?.subTotal)}</dd>
+            </div>
+            {invoiceModalOrder.summary?.discount > 0 && (
+              <div className="flex justify-between">
+                <dt className="text-gray-500 dark:text-gray-400">Discount</dt>
+                <dd className="text-green-600 dark:text-green-400 tabular-nums">-{formatCurrency(invoiceModalOrder.summary.discount)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <dt className="text-gray-500 dark:text-gray-400">Shipping</dt>
+              <dd className={invoiceModalOrder.summary?.deliveryFee > 0 ? 'tabular-nums' : 'font-semibold text-green-600 dark:text-green-400'}>
+                {invoiceModalOrder.summary?.deliveryFee > 0 ? formatCurrency(invoiceModalOrder.summary.deliveryFee) : 'FREE'}
+              </dd>
+            </div>
+            {invoiceModalOrder.summary?.tax > 0 && (
+              <div className="flex justify-between">
+                <dt className="text-gray-500 dark:text-gray-400">Tax (GST)</dt>
+                <dd className="tabular-nums">{formatCurrency(invoiceModalOrder.summary.tax)}</dd>
+              </div>
+            )}
+            <div className="flex items-baseline justify-between border-t border-gray-200 dark:border-gray-800 pt-3">
+              <dt className="text-sm font-semibold">Grand total</dt>
+              <dd className="text-lg font-extrabold tabular-nums">{formatCurrency(invoiceModalOrder.summary?.totalAmount)}</dd>
+            </div>
+          </dl>
+
+          {/* Footer Buttons */}
+          <div className="mt-6 flex justify-end gap-3 border-t border-gray-200 dark:border-gray-800 pt-4">
+            <button onClick={() => setInvoiceModalOrder(null)} className={`${secondaryButtonClass} px-5 py-2 text-sm`}>
+              Close
+            </button>
+            <button onClick={() => window.print()} className={`${primaryButtonClass} px-5 py-2 text-sm`}>
+              <Printer className="w-4 h-4" />
+              Print / Save PDF
+            </button>
+          </div>
+        </Modal>
       )}
 
       {/* ================= MODAL: RATE & REVIEW ================= */}
       {reviewModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 relative border border-gray-100 animate-in zoom-in-95 duration-150">
-            <button
-              onClick={() => setReviewModalItem(null)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 p-1.5 rounded-full hover:bg-gray-100 transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+        <Modal labelId="review-title" onClose={() => setReviewModalItem(null)} maxWidthClass="max-w-md">
+          <h2 id="review-title" className="text-lg font-bold">Rate &amp; review</h2>
+          <p className="mt-0.5 mb-5 truncate pr-8 text-xs text-gray-500 dark:text-gray-400">
+            {reviewModalItem.productName}
+          </p>
 
-            <h3 className="text-base font-bold text-gray-900 mb-1">
-              Rate & Review Product
-            </h3>
-            <p className="text-xs text-gray-500 mb-4 truncate">
-              {reviewModalItem.productName}
-            </p>
-
-            <form onSubmit={handleSubmitReview} className="space-y-4">
-              {/* Star Rating */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-2">Overall Rating</label>
-                <div className="flex gap-2">
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setReviewRating(s)}
-                      className="p-1 hover:scale-110 transition-transform cursor-pointer"
-                    >
-                      <Star
-                        className={`w-7 h-7 ${
-                          s <= reviewRating
-                            ? 'fill-amber-400 text-amber-500'
-                            : 'text-gray-300'
-                        }`}
-                      />
-                    </button>
-                  ))}
-                </div>
+          <form onSubmit={handleSubmitReview} className="space-y-4">
+            {/* Star Rating */}
+            <div>
+              <span className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2">Overall rating</span>
+              <div className="flex gap-1">
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setReviewRating(s)}
+                    className="p-1 hover:scale-110 transition-transform cursor-pointer"
+                    aria-label={`${s} star${s > 1 ? 's' : ''}`}
+                  >
+                    <Star className={`w-7 h-7 ${s <= reviewRating ? 'fill-yellow-400 text-yellow-500' : 'text-gray-300 dark:text-gray-600'}`} />
+                  </button>
+                ))}
               </div>
+            </div>
 
-              {/* Review Comment */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Your Feedback (Optional)
-                </label>
-                <textarea
-                  rows={4}
-                  placeholder="Share details of your experience with this item..."
-                  value={reviewComment}
-                  onChange={(e) => setReviewComment(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
-              </div>
+            {/* Review Comment */}
+            <div>
+              <label htmlFor="review-comment" className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                Your feedback (optional)
+              </label>
+              <textarea
+                id="review-comment"
+                rows={4}
+                placeholder="Share details of your experience with this item..."
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                className={`${inputBaseClass} w-full rounded-lg`}
+              />
+            </div>
 
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setReviewModalItem(null)}
-                  className="flex-1 py-2.5 px-4 border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs font-bold rounded-lg transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 px-4 bg-[#2874f0] hover:bg-[#1b63d9] text-white text-xs font-bold rounded-lg shadow-sm transition-all cursor-pointer"
-                >
-                  Submit Review
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setReviewModalItem(null)}
+                className={`${secondaryButtonClass} flex-1 px-4 py-2.5 text-sm`}
+              >
+                Cancel
+              </button>
+              <button type="submit" className={`${primaryButtonClass} flex-1 px-4 py-2.5 text-sm`}>
+                Submit review
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
     </div>
