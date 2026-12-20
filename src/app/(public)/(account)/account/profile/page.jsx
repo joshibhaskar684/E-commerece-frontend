@@ -1,202 +1,223 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useRouter } from "next/navigation";
 import Cookies from "js-cookie";
 import Link from "next/link";
+import axios from "axios";
 import { GetUser } from "@/redux-store/user/action";
-import { 
-  User, 
-  Package, 
-  Heart, 
-  MapPin, 
-  CreditCard, 
-  Ticket, 
-  HelpCircle, 
-  LogOut, 
-  Key,
-  ShieldCheck,
+import { CLEAR_CART_SUCCESS } from "@/redux-store/cart/actiontype";
+import {
+  User,
+  Package,
+  Heart,
+  ShoppingBag,
+  HelpCircle,
+  LogOut,
   Mail,
-  Phone
+  Phone,
+  ChevronRight,
+  AlertCircle
 } from "lucide-react";
+
+// Shortcuts to the account pages that exist
+const SHORTCUTS = [
+  { name: "My Orders", description: "Track, cancel or reorder", href: "/account/orders", icon: Package },
+  { name: "My Cart", description: "Review items and check out", href: "/account/cart", icon: ShoppingBag },
+  { name: "Wishlist", description: "Products you saved for later", href: "/account/wishlist", icon: Heart },
+  { name: "Help & Policies", description: "Returns, refunds and shipping", href: "/policy", icon: HelpCircle },
+];
+
+const getInitials = (name) =>
+  (name || "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("") || null;
 
 export default function ProfilePage() {
   const dispatch = useDispatch();
+  const router = useRouter();
 
-  const { user, loading } = useSelector((state) => state.UserReducer);
+  const { user, loading, error } = useSelector((state) => state.UserReducer);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  useEffect(() => {
+  const fetchProfile = () => {
     const token = Cookies.get("usertoken");
     if (token) {
       dispatch(GetUser({ token }));
     }
+  };
+
+  useEffect(() => {
+    fetchProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch]);
 
-  const menuItems = [
-    { name: "My Orders", href: "/account/orders", icon: Package },
-    { name: "Wishlist", href: "/account/wishlist", icon: Heart },
-    { name: "Saved Addresses", href: "/account/addresses", icon: MapPin },
-    { name: "Payment Methods", href: "/account/payment-methods", icon: CreditCard },
-    { name: "Coupons", href: "/account/coupons", icon: Ticket },
-    { name: "Help Center", href: "/account/help-center", icon: HelpCircle },
+  // Same logout flow as the navbar: clear the server cookie, the client cookie and the cart
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await axios.post("/api/logout", {}, { withCredentials: true });
+    } catch (err) {
+      console.error("Logout failed", err);
+    } finally {
+      Cookies.remove("usertoken");
+      dispatch({ type: CLEAR_CART_SUCCESS, payload: null });
+      router.push("/");
+      router.refresh();
+    }
+  };
+
+  const initials = getInitials(user?.name);
+  const details = [
+    { label: "Full name", value: user?.name, icon: User },
+    { label: "Email address", value: user?.email, icon: Mail },
+    { label: "Mobile number", value: user?.mobileno, icon: Phone },
   ];
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 py-8 px-4 sm:px-6 lg:px-8 transition-colors duration-200">
-      <div className="max-w-6xl mx-auto space-y-8">
-        
-        {/* HEADER / HERO CARD */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm overflow-hidden">
-          <div className="p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="flex items-center gap-5">
-              <div className="h-20 w-20 rounded-full bg-zinc-100 dark:bg-zinc-800 border-2 border-zinc-200 dark:border-zinc-700 flex items-center justify-center flex-shrink-0">
-                <User className="h-10 w-10 text-zinc-500 dark:text-zinc-400" />
-              </div>
-              <div className="space-y-1">
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                  {user?.name || "User Profile"}
-                </h1>
-                <p className="text-zinc-500 dark:text-zinc-400 font-medium">
-                  {user?.email}
-                </p>
-              </div>
-            </div>
-            
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:focus-visible:ring-zinc-300 disabled:pointer-events-none disabled:opacity-50 border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 h-10 px-4 py-2">
-                <Key className="mr-2 h-4 w-4" />
-                Change Password
-              </button>
-              <button
-                onClick={() => {
-                  Cookies.remove("userToken"); // Adjusted from userToken to match usertoken below or maybe it should be userToken. Kept as it was. Wait, let me check the existing code: Cookies.remove("userToken");
-                  window.location.href = "/login";
-                }}
-                className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:pointer-events-none disabled:opacity-50 bg-red-500 text-white hover:bg-red-500/90 shadow-sm h-10 px-4 py-2"
-              >
-                <LogOut className="mr-2 h-4 w-4" />
-                Logout
-              </button>
-            </div>
+    <div className="min-h-screen bg-background text-foreground">
+
+      {/* Promo strip in the brand yellow */}
+      <div className="bg-yellow-400 text-black">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-center gap-2 text-xs sm:text-sm font-medium">
+          <User className="w-4 h-4 shrink-0" />
+          <span>Your orders, cart and wishlist in one place</span>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+
+        {/* Header Section */}
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6 sm:mb-8">
+          <div>
+            <nav className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 mb-1.5">
+              <Link href="/" className="hover:text-foreground transition-colors">Home</Link>
+              <ChevronRight className="w-3 h-3" />
+              <span className="font-medium text-foreground">My Account</span>
+            </nav>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Account</h1>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              {user?.name ? `Welcome back, ${user.name.split(" ")[0]}` : "Manage your details and orders"}
+            </p>
           </div>
+
+          <button
+            onClick={handleLogout}
+            disabled={isLoggingOut}
+            className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-full px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            {isLoggingOut ? "Logging out..." : "Logout"}
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          
-          {/* SIDEBAR NAVIGATION */}
-          <div className="lg:col-span-1 space-y-1">
-            <h2 className="px-4 text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 uppercase mb-3">
-              Account
-            </h2>
-            <nav className="flex flex-col space-y-1">
-              {menuItems.map((item, i) => {
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={i}
-                    href={item.href}
-                    className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 text-zinc-600 dark:text-zinc-400"
-                  >
-                    <Icon className="h-4 w-4" />
-                    {item.name}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
-          {/* MAIN CONTENT AREA */}
-          <div className="lg:col-span-3 space-y-8">
-            
-            {/* PERSONAL INFORMATION CARD */}
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm">
-              <div className="p-6 border-b border-zinc-200 dark:border-zinc-800">
-                <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-                  Personal Information
-                </h2>
-                <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                  Manage your personal details and account role.
-                </p>
-              </div>
-              
-              <div className="p-6">
-                {loading ? (
-                  <div className="flex items-center justify-center h-32">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900 dark:border-zinc-100"></div>
+          {/* Profile card (same card style as the cart summary) */}
+          <aside className="lg:col-span-4 lg:sticky lg:top-36">
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 p-5 sm:p-6">
+              {loading && !user ? (
+                <div className="flex items-center gap-4 animate-pulse">
+                  <div className="h-16 w-16 rounded-full bg-foreground/10" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-5 w-2/3 rounded-md bg-foreground/10" />
+                    <div className="h-4 w-1/2 rounded-md bg-foreground/10" />
                   </div>
-                ) : (
-                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-8">
-                    <div className="sm:col-span-1">
-                      <dt className="text-sm font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
-                        <User className="h-4 w-4" />
-                        Full Name
-                      </dt>
-                      <dd className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                        {user?.name || "Not provided"}
-                      </dd>
-                    </div>
-                    
-                    <div className="sm:col-span-1">
-                      <dt className="text-sm font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
-                        <Mail className="h-4 w-4" />
-                        Email Address
-                      </dt>
-                      <dd className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                        {user?.email || "Not provided"}
-                      </dd>
-                    </div>
-                    
-                    <div className="sm:col-span-1">
-                      <dt className="text-sm font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
-                        <Phone className="h-4 w-4" />
-                        Mobile Number
-                      </dt>
-                      <dd className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                        {user?.mobileno || "Not provided"}
-                      </dd>
-                    </div>
-                    
-                    <div className="sm:col-span-1">
-                      <dt className="text-sm font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
-                        <ShieldCheck className="h-4 w-4" />
-                        Account Role
-                      </dt>
-                      <dd className="mt-1 flex items-center gap-2">
-                        <span className="inline-flex items-center rounded-full bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700">
-                          {user?.role || "Customer"}
-                        </span>
-                      </dd>
-                    </div>
-                  </dl>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-4">
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-yellow-400 text-xl font-bold text-black">
+                    {initials || <User className="h-7 w-7" />}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="truncate text-lg font-bold">{user?.name || "Your account"}</h2>
+                    {user?.email && (
+                      <p className="truncate text-sm text-gray-500 dark:text-gray-400">{user.email}</p>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
+          </aside>
 
-            {/* QUICK ACTIONS GRID */}
-            <div>
-              <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100 mb-4 px-1">
-                Quick Actions
-              </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                {menuItems.map((item, i) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={i}
-                      href={item.href}
-                      className="group flex flex-col items-center justify-center gap-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-6 text-center hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-all shadow-sm hover:shadow-md cursor-pointer"
-                    >
-                      <div className="p-3 bg-zinc-100 dark:bg-zinc-800 rounded-full group-hover:scale-110 group-hover:bg-zinc-900 group-hover:text-white dark:group-hover:bg-zinc-50 dark:group-hover:text-zinc-900 transition-all">
-                        <Icon className="h-5 w-5" />
+          {/* Details & Shortcuts */}
+          <div className="lg:col-span-8 flex flex-col gap-6">
+
+            {/* Personal Information */}
+            <section className="rounded-xl border border-gray-200 dark:border-gray-800" aria-labelledby="personal-info-title">
+              <h2 id="personal-info-title" className="border-b border-gray-200 dark:border-gray-800 px-4 sm:px-5 py-4 text-base font-semibold">
+                Personal information
+              </h2>
+
+              {loading && !user ? (
+                <div className="divide-y divide-gray-200 dark:divide-gray-800 animate-pulse">
+                  {details.map((d) => (
+                    <div key={d.label} className="flex items-center gap-3 px-4 sm:px-5 py-4">
+                      <div className="h-9 w-9 rounded-full bg-foreground/10" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-3 w-24 rounded bg-foreground/10" />
+                        <div className="h-4 w-48 max-w-full rounded bg-foreground/10" />
                       </div>
-                      <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                        {item.name}
+                    </div>
+                  ))}
+                </div>
+              ) : error && !user ? (
+                <div className="flex flex-col items-center px-4 py-10 text-center">
+                  <AlertCircle className="mb-3 h-8 w-8 text-red-500" strokeWidth={1.5} />
+                  <p className="text-sm font-semibold">Couldn&apos;t load your profile</p>
+                  <p className="mt-1 mb-4 text-xs text-gray-500 dark:text-gray-400">Check your connection or log in again.</p>
+                  <button
+                    onClick={fetchProfile}
+                    className="rounded-full bg-yellow-400 hover:bg-yellow-500 px-5 py-2 text-sm font-semibold text-black shadow-sm transition-colors cursor-pointer"
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : (
+                <dl className="divide-y divide-gray-200 dark:divide-gray-800">
+                  {details.map(({ label, value, icon: Icon }) => (
+                    <div key={label} className="flex items-center gap-3 px-4 sm:px-5 py-4">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800">
+                        <Icon className="h-4 w-4" />
                       </span>
-                    </Link>
-                  );
-                })}
+                      <div className="min-w-0">
+                        <dt className="text-xs text-gray-500 dark:text-gray-400">{label}</dt>
+                        <dd className={`truncate text-sm font-semibold ${value ? "" : "text-gray-400 dark:text-gray-500 font-normal"}`}>
+                          {value || "Not provided"}
+                        </dd>
+                      </div>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </section>
+
+            {/* Shortcuts */}
+            <section aria-labelledby="shortcuts-title">
+              <h2 id="shortcuts-title" className="mb-3 text-base font-semibold">Shortcuts</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {SHORTCUTS.map(({ name, description, href, icon: Icon }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className="group flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800 p-4 hover:shadow-md hover:border-gray-300 dark:hover:border-gray-700 transition-all"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yellow-400 text-black">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">{name}</span>
+                      <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{description}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-gray-400 group-hover:translate-x-0.5 group-hover:text-foreground transition-all" />
+                  </Link>
+                ))}
               </div>
-            </div>
+            </section>
 
           </div>
         </div>
